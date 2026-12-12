@@ -14,7 +14,6 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import authRoutes from "./routes/authRoutes";
 import searchRoutes from "./routes/searchRoutes";
-import passkeyRoutes from "./routes/passkeyRoutes";
 import resourceRoutes from "./routes/resourceRoutes";
 import userRoutes from "./routes/userRoutes";
 import recommendationRoutes from "./routes/recommendationRoutes";
@@ -57,7 +56,6 @@ app.use(prismaRequestScope);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/search", searchRoutes);
-app.use("/api/passkeys", passkeyRoutes);
 app.use("/api/resources", resourceRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/recommendations", recommendationRoutes);

@@ -46,7 +46,7 @@ const FAQS = [
   {
     question: "What login methods does LearnOpto support?",
     answer:
-      "LearnOpto supports 1-click Google OAuth 2.0, GitHub OAuth 2.0, and passwordless FIDO2 / WebAuthn Passkey authentication with HTTP-Only cookie security.",
+      "LearnOpto supports 1-click sign-in with Google or GitHub (OAuth 2.0). There are no passwords to store or leak, and your session is kept in a secure, HTTP-only cookie.",
   },
 ];
 

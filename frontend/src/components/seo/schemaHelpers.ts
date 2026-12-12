@@ -66,7 +66,7 @@ export const buildSoftwareApplicationSchema = () => ({
     "Zero Dead Link Guarantee with Real-Time Reachability Checks",
     "Personalized Learning Library & Bookmarks",
     "Adaptable Media Preference Weighting",
-    "Passkey & OAuth 2.0 Passwordless Security",
+    "Google & GitHub OAuth 2.0 Sign-in",
     "Activity Analytics & Progress Tracking",
   ],
   author: {

@@ -156,17 +156,8 @@ export const validateEmptyBody = (body: unknown): ValidationResult<Record<string
 };
 
 const httpUrlPattern = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const schemas = {
-  register: {
-    email: { type: "string", required: true, max: 254, pattern: emailPattern },
-    password: { type: "string", required: true, min: 8, max: 128, trim: false },
-  },
-  login: {
-    email: { type: "string", required: true, max: 254, pattern: emailPattern },
-    password: { type: "string", required: true, min: 1, max: 128, trim: false },
-  },
   search: {
     topic: { type: "string", required: true, min: 1, max: 200 },
   },
@@ -196,21 +187,5 @@ export const schemas = {
       itemMax: 40,
       enum: ["video", "podcast", "documentation", "course", "youtube", "article"],
     },
-  },
-  passkeyRegistrationVerify: {
-    id: { type: "string", required: true, max: 1024 },
-    rawId: { type: "string", required: true, max: 1024 },
-    response: { type: "object", required: true },
-    type: { type: "string", required: true, enum: ["public-key"] },
-    authenticatorAttachment: { type: "string", max: 40, allowEmpty: true },
-    clientExtensionResults: { type: "object" },
-  },
-  passkeyAuthenticationVerify: {
-    id: { type: "string", required: true, max: 1024 },
-    rawId: { type: "string", required: true, max: 1024 },
-    response: { type: "object", required: true },
-    type: { type: "string", required: true, enum: ["public-key"] },
-    authenticatorAttachment: { type: "string", max: 40, allowEmpty: true },
-    clientExtensionResults: { type: "object" },
   },
 } satisfies Record<string, Schema>;

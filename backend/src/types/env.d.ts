@@ -6,9 +6,6 @@ interface RateLimitBinding {
 declare namespace Cloudflare {
   interface Env {
     RL_GLOBAL: RateLimitBinding;
-    RL_LOGIN: RateLimitBinding;
-    RL_REGISTER: RateLimitBinding;
-    RL_PASSKEY: RateLimitBinding;
     RL_SEARCH: RateLimitBinding;
     RL_RECOMMEND: RateLimitBinding;
   }

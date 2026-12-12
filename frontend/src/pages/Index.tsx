@@ -331,7 +331,7 @@ export default function Index() {
               {
                 icon: Lock,
                 title: "Hassle-Free & Secure",
-                desc: "Sign in seamlessly with 1-click Google, GitHub, or passwordless Passkeys. Your personal library stays synced across all your devices.",
+                desc: "Sign in seamlessly with 1-click Google or GitHub — no password to remember. Your personal library stays synced across all your devices.",
               },
             ].map(({ icon: Icon, title, desc }, i) => (
               <div

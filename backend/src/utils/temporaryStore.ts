@@ -2,7 +2,7 @@ import prisma from "../lib/prisma";
 import type { InputJsonValue } from "../generated/prisma/internal/prismaNamespace";
 
 /**
- * Single-use, expiring values (OAuth state, passkey challenges), kept in Postgres so every
+ * Single-use, expiring values (OAuth state), kept in Postgres so every
  * Worker isolate sees the same data. `consume` deletes the row, so a value can be used once.
  */
 export class TemporaryStore<T extends InputJsonValue> {

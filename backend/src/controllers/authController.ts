@@ -1,10 +1,8 @@
 import { Request, Response } from "express";
-import bcrypt from "bcryptjs";
 import prisma from "../lib/prisma";
 import crypto from "crypto";
 import { appConfig, authConfig } from "../config/security";
 import { clearAuthCookie, setAuthCookie, signAuthToken } from "../utils/authSession";
-import { schemas, sendValidationError, validateBody, validateEmptyBody } from "../utils/requestValidation";
 import { TemporaryStore } from "../utils/temporaryStore";
 import { sendLoginAlertEmail } from "../services/emailService";
 import { runInBackground } from "../lib/background";
@@ -15,12 +13,6 @@ const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
 type OAuthStatePayload = { provider: "google" | "github"; returnUrl: string | null };
 const oauthStateStore = new TemporaryStore<OAuthStatePayload>("oauth");
 
-type RegisterRequest = {
-  email: string;
-  password: string;
-};
-
-type LoginRequest = RegisterRequest;
 
 const createOAuthState = async (provider: "google" | "github", returnUrl?: string): Promise<string> => {
   const state = `${provider}.${crypto.randomBytes(32).toString("hex")}`;
@@ -81,118 +73,6 @@ const getReturnUrlFromRequest = (req: Request): string => {
 const redirectToLogin = (res: Response, error: string, returnUrl?: string): void => {
   const target = returnUrl || appConfig.frontendUrl;
   res.redirect(`${target}/login?error=${encodeURIComponent(error)}`);
-};
-
-const trackFailedLogin = async (userId?: string): Promise<void> => {
-  if (!userId) return;
-
-  await prisma.user
-    .update({
-      where: { id: userId },
-      data: {
-        failedLoginCount: { increment: 1 },
-        lastFailedLoginAt: new Date(),
-      },
-    })
-    .catch((error) => console.error("Failed login tracking error:", error));
-};
-
-export const register = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const validation = validateBody<RegisterRequest>(req.body, schemas.register);
-    if (!validation.ok) {
-      sendValidationError(res, validation.errors);
-      return;
-    }
-
-    const { email, password } = validation.value;
-    const existingUser = await prisma.user.findUnique({ where: { email } });
-    if (existingUser) {
-      res.status(400).json({ error: "User already exists" });
-      return;
-    }
-
-    const passwordHash = await bcrypt.hash(password, authConfig.bcryptWorkFactor);
-    const user = await prisma.user.create({
-      data: { 
-        email, 
-        passwordHash,
-        provider: "local",
-        providerId: email // Fallback for the unique composite key
-      },
-    });
-
-    const token = signAuthToken(user.id);
-    setAuthCookie(res, token);
-
-    // Asynchronously send sign-in / registration confirmation email
-    runInBackground("login-email", sendLoginAlertEmail({
-      toEmail: user.email,
-      userName: user.name || undefined,
-      userAgent: req.headers["user-agent"],
-      ipAddress: getClientIp(req),
-    }));
-
-    res.status(201).json({ user: { id: user.id, email: user.email } });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Internal server error" });
-  }
-};
-
-export const login = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const validation = validateBody<LoginRequest>(req.body, schemas.login);
-    if (!validation.ok) {
-      sendValidationError(res, validation.errors);
-      return;
-    }
-
-    const { email, password } = validation.value;
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      res.status(400).json({ error: authConfig.failedLoginFailureMessage });
-      return;
-    }
-
-    if (!user.passwordHash) {
-      await trackFailedLogin(user.id);
-      res.status(400).json({ error: authConfig.failedLoginFailureMessage });
-      return;
-    }
-
-    const isValid = await bcrypt.compare(password, user.passwordHash);
-    if (!isValid) {
-      await trackFailedLogin(user.id);
-      res.status(400).json({ error: authConfig.failedLoginFailureMessage });
-      return;
-    }
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        lastLoginAt: new Date(),
-        failedLoginCount: 0,
-        lastFailedLoginAt: null,
-      }
-    });
-
-    const token = signAuthToken(user.id);
-    setAuthCookie(res, token);
-
-    // Asynchronously send sign-in confirmation email
-    runInBackground("login-email", sendLoginAlertEmail({
-      toEmail: user.email,
-      userName: user.name || undefined,
-      userAgent: req.headers["user-agent"],
-      ipAddress: getClientIp(req),
-    }));
-
-    res.status(200).json({ user: { id: user.id, email: user.email, name: user.name } });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Internal server error" });
-  }
 };
 
 export const logout = (_req: Request, res: Response): void => {

@@ -35,8 +35,9 @@ across requests (`backend/src/lib/prisma.ts`).
    npx prisma migrate resolve --applied 20260613003206_add_password_hash
    npx prisma migrate resolve --applied 20260804000000_auth_limits_and_usage
    npx prisma migrate resolve --applied 20261205000000_recommendations_and_auth_challenges
+   npx prisma migrate resolve --applied 20261205120000_remove_password_and_passkey_auth
    ```
-   (The last one was applied by hand in Neon's SQL editor on 2026-12-05.) A brand-new database
+   (The last two were applied by hand in Neon's SQL editor on 2026-12-05.) A brand-new database
    only needs `npx prisma migrate deploy`.
 
 4. **Secrets.** Stored in Cloudflare, never in git. The easiest way is the deploy script, which asks
@@ -77,10 +78,9 @@ capped per user per day in the database (`GEMINI_DAILY_SEARCH_QUOTA`, default 25
 
 ## Plan limits to know about
 
-The free Workers plan allows **10 ms of CPU per request**. A bcrypt password hash takes about
-60 ms, so email/password sign-up and login on `/signup` will likely fail on the free plan
-(Cloudflare error 1102). Google, GitHub and passkey sign-in are unaffected. Workers Paid
-($5/month) raises the limit.
+The free Workers plan allows **10 ms of CPU per request**. Sign-in is Google and GitHub OAuth
+only (no passwords or passkeys), so nothing CPU-heavy like password hashing runs in the Worker
+and the free plan is enough. Workers Paid ($5/month) raises the limit if that changes.
 
 ## Local development
 

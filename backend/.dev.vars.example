@@ -12,7 +12,5 @@ GOOGLE_REDIRECT_URI=http://localhost:8787/api/auth/google/callback
 GITHUB_CLIENT_ID=
 GITHUB_CLIENT_SECRET=
 GITHUB_REDIRECT_URI=http://localhost:8787/api/auth/github/callback
-RP_ID=localhost
-WEBAUTHN_EXPECTED_ORIGINS=http://localhost:8080,http://localhost:8787
 # Production sets learnopto.site; leave empty locally so cookies stay on localhost.
 AUTH_COOKIE_DOMAIN=

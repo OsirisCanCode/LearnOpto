@@ -15,8 +15,6 @@ model User {
   name  String?
   image String?
 
-  passwordHash String?
-
   provider   String
   providerId String
 
@@ -26,8 +24,6 @@ model User {
   dailySearchCount    Int       @default(0)
   dailySearchDate     DateTime?
   totalGeminiRequests Int       @default(0)
-  failedLoginCount    Int       @default(0)
-  lastFailedLoginAt   DateTime?
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -36,7 +32,6 @@ model User {
   searches             SearchHistory[]
   savedResources       SavedResource[]
   resourceInteractions ResourceInteraction[]
-  passkeys             PasskeyCredential[]
 
   preferences     UserPreference?
   analytics       UserAnalytics?
@@ -175,7 +170,7 @@ model ResourceInteraction {
   @@index([resourceUrl])
 }
 
-// Short-lived, single-use values (OAuth state, passkey challenges). Stored in the DB instead of
+// Short-lived, single-use values (OAuth state). Stored in the DB instead of
 // process memory because Cloudflare Workers run many isolates that do not share memory.
 model AuthChallenge {
   key       String   @id
@@ -196,18 +191,3 @@ model UserRecommendation {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-model PasskeyCredential {
-  id           String   @id @default(uuid())
-  userId       String
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  credentialID String   @unique
-  publicKey    Bytes
-  counter      BigInt
-  transports   String?
-  deviceType   String
-  backedUp     Boolean
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  
-  @@index([userId])
-}

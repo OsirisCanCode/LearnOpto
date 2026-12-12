@@ -74,13 +74,6 @@ const parseOriginList = (raw: string): string[] => {
     });
 };
 
-const assertRpId = (rpID: string): string => {
-  if (!rpID || rpID.includes("://") || rpID.includes("/") || rpID.includes(":")) {
-    throw new Error("Invalid RP_ID: use a hostname such as localhost or example.com");
-  }
-  return rpID;
-};
-
 const frontendUrl = parseOrigin(process.env.FRONTEND_URL || "http://localhost:8080", "FRONTEND_URL");
 const authCookieSameSite = parseSameSite(process.env.AUTH_COOKIE_SAME_SITE);
 const authCookieSecure = parseBoolean("AUTH_COOKIE_SECURE", process.env.NODE_ENV === "production");
@@ -103,8 +96,6 @@ const allowedOrigins = Array.from(
 export const authConfig = {
   jwtSecret: process.env.JWT_SECRET || "",
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
-  bcryptWorkFactor: parsePositiveInt("BCRYPT_WORK_FACTOR", 10),
-  failedLoginFailureMessage: "Invalid credentials",
   cookieOptions: {
     httpOnly: true,
     secure: authCookieSecure,
@@ -141,13 +132,4 @@ export const searchQuotaConfig = {
   ),
 };
 
-const defaultExpectedOrigins = process.env.WEBAUTHN_EXPECTED_ORIGINS || process.env.ORIGIN || allowedOrigins.join(",");
-const expectedOrigins = parseOriginList(defaultExpectedOrigins);
-
-export const passkeyConfig = {
-  rpName: process.env.RP_NAME || "LearnOpto Passkeys",
-  rpID: assertRpId(process.env.RP_ID || new URL(frontendUrl).hostname),
-  expectedOrigins,
-  challengeTtlMs: parsePositiveInt("PASSKEY_CHALLENGE_TTL_MS", 5 * 60 * 1000),
-};
 

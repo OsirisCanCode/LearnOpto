@@ -78,7 +78,7 @@ const routes = [
   {
     path: "/login",
     title: "Sign In & Authentication — LearnOpto",
-    description: "Sign in to LearnOpto with Google OAuth 2.0, GitHub OAuth, or WebAuthn Passkeys to access your personalized library, saved resources, and search history.",
+    description: "Sign in to LearnOpto with Google or GitHub to access your personalized library, saved resources, and search history.",
     canonical: `${SITE_URL}/login`,
   },
   {

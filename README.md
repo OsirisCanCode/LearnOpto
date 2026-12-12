@@ -36,8 +36,8 @@ Search any subject, view live-validated resources, filter by media type, and tra
 
 ---
 
-### 🔐 Secure Authentication & Passkeys
-Modern passwordless authentication with WebAuthn Passkeys, Google OAuth, and secure JWT sessions.
+### 🔐 Secure Authentication
+One-click sign-in with Google or GitHub (OAuth 2.0) and secure, HTTP-only JWT sessions — no passwords to store or leak.
 <p align="center">
   <img src="docs/images/Log-in-page.png" alt="LearnOpto Login Page" width="100%" style="border-radius: 8px;" />
 </p>
@@ -49,7 +49,7 @@ Modern passwordless authentication with WebAuthn Passkeys, Google OAuth, and sec
 - 🧠 **AI-Driven Resource Curation:** Generates tailored learning paths with real, live learning links powered by Google Gemini AI (`gemini-2.5-flash`).
 - ⚡ **Multi-Key API Rotation & Failover:** Automatic load distribution and failover across up to 10 Gemini API keys to guarantee uptime and avoid quota limits.
 - 🔗 **Real-Time Link Health Check:** Automatically verifies URLs via HEAD/GET requests before presenting them to users, filtering out dead links and hallucinations.
-- 🔑 **Passwordless Passkeys & OAuth 2.0:** Support for biometric/hardware WebAuthn Passkeys alongside traditional login and Google Single Sign-On.
+- 🔑 **Passwordless OAuth 2.0 Sign-in:** One-click Google and GitHub sign-in; no passwords are stored.
 - 📊 **Learning Analytics & History:** Real-time metrics for searches, views, saved bookmarks, and custom media format preferences.
 - ☁️ **Serverless PostgreSQL Database:** Powered by Prisma ORM and hosted on Neon DB serverless SQL.
 - 🎨 **Neo-Brutalist & Modern UI:** Responsive interface crafted with React, Tailwind CSS, Framer Motion, and shadcn/ui.
@@ -68,8 +68,8 @@ Modern passwordless authentication with WebAuthn Passkeys, Google OAuth, and sec
 - **Server Environment:** [Node.js](https://nodejs.org/) + [Express](https://expressjs.com/) with TypeScript
 - **Database & ORM:** [PostgreSQL](https://www.postgresql.org/) / [Neon Serverless DB](https://neon.tech/) via [Prisma ORM](https://www.prisma.io/)
 - **AI Engine:** [Google GenAI SDK](https://ai.google.dev/) (`gemini-2.5-flash`)
-- **Authentication:** WebAuthn (`@simplewebauthn`), JWT (`jsonwebtoken`), `bcryptjs`
-- **Security:** Rate limiting (`express-rate-limit`), Helmet security headers, CORS, Zod validation
+- **Authentication:** Google & GitHub OAuth 2.0, JWT (`jsonwebtoken`) in an HTTP-only cookie
+- **Security:** Cloudflare Rate Limiting, Helmet security headers, CORS allow-list, request schema validation
 
 ---
 
@@ -163,8 +163,8 @@ npm run dev
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Register a new user |
-| `POST` | `/api/auth/login` | Authenticate user with credentials |
+| `GET` | `/api/auth/google/login` | Start Google sign-in (OAuth 2.0) |
+| `GET` | `/api/auth/github/login` | Start GitHub sign-in (OAuth 2.0) |
 | `POST` | `/api/auth/logout` | Terminate active user session |
 | `GET` | `/api/auth/me` | Retrieve current authenticated user profile |
 | `POST` | `/api/search` | Search and curate resources using Gemini AI |
@@ -175,6 +175,7 @@ npm run dev
 | `DELETE` | `/api/resources/save/:id` | Remove a resource from saved library |
 | `GET` | `/api/user/analytics` | Retrieve learning analytics metrics |
 | `POST` | `/api/user/preferences` | Update resource media format preferences |
+| `GET` | `/api/recommendations` | Personalised topic and resource recommendations |
 
 ---
 
