@@ -7,11 +7,12 @@ import {
   githubCallback,
   me,
 } from "../controllers/authController";
-import { requireAuth } from "../middleware/authMiddleware";
+import { optionalAuth } from "../middleware/authMiddleware";
 
 const router = Router();
 
-router.get("/me", requireAuth, me);
+// Signed-out visitors get 200 { user: null } so public pages don't log a 401 on every load.
+router.get("/me", optionalAuth, me);
 router.post("/logout", logout);
 router.get("/google/login", googleLoginRedirect);
 router.get("/google/callback", googleCallback);

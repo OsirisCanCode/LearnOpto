@@ -3,6 +3,7 @@ import { Sparkles, ArrowLeft, BookOpen, Play, Headphones, FileText, CheckCircle2
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { navigateTo, navigateBack, reloadCurrentPage } from "@/lib/navigation";
+import NotFound from "./NotFound";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildCourseSchema, buildBreadcrumbSchema, buildFAQSchema } from "@/components/seo/schemaHelpers";
@@ -42,9 +43,9 @@ const TOPICS: Record<string, TopicData> = {
       },
     ],
     relatedTopics: [
-      { name: "TypeScript", slug: "typescript" },
-      { name: "Frontend Development", slug: "frontend-development" },
-      { name: "Next.js", slug: "nextjs" },
+      { name: "Frontend Development Roadmap", slug: "frontend-development" },
+      { name: "System Design", slug: "system-design" },
+      { name: "Cloud Computing", slug: "cloud-computing" },
     ],
   },
   python: {
@@ -67,8 +68,8 @@ const TOPICS: Record<string, TopicData> = {
     ],
     relatedTopics: [
       { name: "Machine Learning", slug: "machine-learning" },
-      { name: "Backend Development", slug: "backend-development" },
-      { name: "Data Science", slug: "data-science" },
+      { name: "Backend Development Roadmap", slug: "backend-development" },
+      { name: "AI Engineering Roadmap", slug: "ai-engineering" },
     ],
   },
   "system-design": {
@@ -91,8 +92,8 @@ const TOPICS: Record<string, TopicData> = {
     ],
     relatedTopics: [
       { name: "Cloud Computing", slug: "cloud-computing" },
-      { name: "Backend Development", slug: "backend-development" },
-      { name: "DevOps & Docker", slug: "docker" },
+      { name: "Backend Development Roadmap", slug: "backend-development" },
+      { name: "Python", slug: "python" },
     ],
   },
   "machine-learning": {
@@ -116,7 +117,7 @@ const TOPICS: Record<string, TopicData> = {
     relatedTopics: [
       { name: "Python", slug: "python" },
       { name: "System Design", slug: "system-design" },
-      { name: "AI Engineering", slug: "ai-engineering" },
+      { name: "AI Engineering Roadmap", slug: "ai-engineering" },
     ],
   },
   "cloud-computing": {
@@ -143,38 +144,25 @@ const TOPICS: Record<string, TopicData> = {
     ],
     relatedTopics: [
       { name: "System Design", slug: "system-design" },
-      { name: "Backend Development", slug: "backend-development" },
-      { name: "AI Engineering", slug: "ai-engineering" },
+      { name: "Backend Development Roadmap", slug: "backend-development" },
+      { name: "AI Engineering Roadmap", slug: "ai-engineering" },
     ],
   },
 };
 
-export default function TopicDetail({ slug = "react" }: { slug?: string }) {
-  const normalizedSlug = slug.toLowerCase();
-  const topic = TOPICS[normalizedSlug] || {
-    slug: normalizedSlug,
-    name: `${normalizedSlug.toUpperCase()} Learning Path`,
-    category: "General Technology",
-    description: `Discover top handpicked resources, videos, documentation, and tutorials to master ${normalizedSlug}.`,
-    learningObjectives: [
-      `Master core fundamentals of ${normalizedSlug}`,
-      "Build production-quality hands-on projects",
-      "Follow industry best practices and architecture patterns",
-    ],
-    recommendedTypes: ["Video Tutorials", "Documentation", "Podcasts", "Courses"],
-    faq: [
-      {
-        question: `How does LearnOpto curate ${normalizedSlug} resources?`,
-        answer: `LearnOpto uses AI analysis and live reachability checks to discover the highest quality tutorials and documentation for ${normalizedSlug}.`,
-      },
-    ],
-    relatedTopics: [
-      { name: "React", slug: "react" },
-      { name: "Python", slug: "python" },
-      { name: "System Design", slug: "system-design" },
-    ],
-  };
+// Related links may point at another topic or at a roadmap; anything else is dropped.
+const ROADMAP_SLUGS = new Set(["frontend-development", "backend-development", "ai-engineering"]);
+const relatedHref = (slug: string): string | null =>
+  TOPICS[slug] ? `/topics/${slug}` : ROADMAP_SLUGS.has(slug) ? `/roadmaps/${slug}` : null;
 
+// Unknown slugs get the 404 page instead of a generated, indexable placeholder topic.
+export default function TopicDetail({ slug = "react" }: { slug?: string }) {
+  const topic = TOPICS[slug.toLowerCase()];
+  if (!topic) return <NotFound />;
+  return <TopicDetailContent topic={topic} />;
+}
+
+function TopicDetailContent({ topic }: { topic: TopicData }) {
   const courseSchema = buildCourseSchema({
     name: topic.name,
     description: topic.description,
@@ -261,7 +249,7 @@ export default function TopicDetail({ slug = "react" }: { slug?: string }) {
             <div className="pt-2 flex flex-wrap gap-3">
               <Button
                 onClick={() => navigateTo(`/dashboard?q=${encodeURIComponent(topic.name)}`)}
-                className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold px-6 py-2.5 rounded-xl text-xs sm:text-sm shadow-md flex items-center gap-2"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold px-6 py-2.5 h-auto min-h-10 max-w-full whitespace-normal text-left rounded-xl text-xs sm:text-sm shadow-md flex items-center gap-2"
               >
                 <span>Search {topic.name} Resources</span>
                 <ArrowRight className="w-4 h-4" />
@@ -309,13 +297,16 @@ export default function TopicDetail({ slug = "react" }: { slug?: string }) {
           <div className="space-y-3">
             <h2 className="text-base font-bold font-poppins">Related Learning Topics</h2>
             <div className="flex flex-wrap gap-2.5">
-              {topic.relatedTopics.map((rel) => (
+              {topic.relatedTopics.flatMap((rel) => {
+                const href = relatedHref(rel.slug);
+                return href ? [{ ...rel, href }] : [];
+              }).map((rel) => (
                 <a
                   key={rel.slug}
-                  href={`/topics/${rel.slug}`}
+                  href={rel.href}
                   onClick={(e) => {
                     e.preventDefault();
-                    navigateTo(`/topics/${rel.slug}`);
+                    navigateTo(rel.href);
                   }}
                   className="px-4 py-2 rounded-xl bg-card border border-border/80 hover:border-primary/50 text-xs font-semibold text-foreground hover:text-primary transition-all shadow-sm"
                 >

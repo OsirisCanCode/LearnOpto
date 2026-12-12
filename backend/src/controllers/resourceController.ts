@@ -69,8 +69,8 @@ export const saveResource = async (req: AuthenticatedRequest, res: Response): Pr
       "analytics:save",
       prisma.userAnalytics.upsert({
         where: { userId },
-        update: { totalResourcesSaved: { increment: 1 }, lastActivity: new Date() },
-        create: { userId, totalResourcesSaved: 1, lastActivity: new Date() },
+        update: { lastActivity: new Date() },
+        create: { userId, lastActivity: new Date() },
       })
     );
 
@@ -105,14 +105,6 @@ export const deleteSavedResource = async (req: AuthenticatedRequest, res: Respon
     }
 
     // Decrement analytics non-blockingly
-    runInBackground(
-      "analytics:unsave",
-      prisma.userAnalytics.updateMany({
-        where: { userId, totalResourcesSaved: { gt: 0 } },
-        data: { totalResourcesSaved: { decrement: 1 } },
-      })
-    );
-
     res.status(200).json({ success: true, message: "Deleted successfully" });
   } catch (error) {
     console.error("Error deleting saved resource:", error);

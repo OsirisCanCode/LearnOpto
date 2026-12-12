@@ -7,16 +7,10 @@ import { geminiKeyManager } from "../lib/geminiKeyManager";
 import { AuthenticatedRequest } from "../middleware/authMiddleware";
 import { searchQuotaConfig } from "../config/security";
 import { schemas, sendValidationError, validateBody } from "../utils/requestValidation";
+import { GeneratedResource, parseGeneratedResources } from "../services/aiResources";
 
 type SearchRequest = {
   topic: string;
-};
-
-type GeneratedResource = {
-  title: string;
-  description: string | null;
-  url: string;
-  type: string;
 };
 
 const urlValidationConfig = {
@@ -90,21 +84,15 @@ const consumeDailySearchQuota = async (
   };
 };
 
-const normalizeGeneratedResource = (resource: unknown): GeneratedResource | null => {
-  if (!resource || typeof resource !== "object") return null;
-
-  const item = resource as Record<string, unknown>;
-  if (typeof item.url !== "string" || !item.url.trim()) return null;
-
-  return {
-    title: typeof item.title === "string" && item.title.trim() ? item.title.trim().slice(0, 300) : "Untitled Resource",
-    description:
-      typeof item.description === "string" && item.description.trim()
-        ? item.description.trim().slice(0, 2000)
-        : null,
-    url: item.url.trim().slice(0, 2048),
-    type: typeof item.type === "string" && item.type.trim() ? item.type.trim().slice(0, 40) : "article",
-  };
+// Give back a reserved search when the AI step fails, so errors don't burn the daily quota.
+const refundDailySearchQuota = async (userId: string): Promise<void> => {
+  await prisma.user.updateMany({
+    where: { id: userId, dailySearchCount: { gt: 0 } },
+    data: {
+      dailySearchCount: { decrement: 1 },
+      searchCount: { decrement: 1 },
+    },
+  });
 };
 
 const parseIpv4Parts = (address: string): number[] | null => {
@@ -278,6 +266,7 @@ const isUrlResolvable = async (urlStr: string): Promise<boolean> => {
 };
 
 export const searchResources = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  let reservedFor: string | null = null;
   try {
     const validation = validateBody<SearchRequest>(req.body, schemas.search);
     if (!validation.ok) {
@@ -294,6 +283,7 @@ export const searchResources = async (req: AuthenticatedRequest, res: Response):
     }
 
     const quota = await consumeDailySearchQuota(userId);
+    if (quota.allowed) reservedFor = userId;
     if (!quota.allowed) {
       if (quota.reason === "missing-user") {
         res.status(401).json({ error: "Unauthorized" });
@@ -320,7 +310,7 @@ export const searchResources = async (req: AuthenticatedRequest, res: Response):
     const prompt = `You are an expert learning resource curator. The user wants to learn about: "${topic}".
 ${preferredFormatsHint}
 
-Find 6 to 8 real, currently live learning resources across a mix of formats (YouTube videos, podcasts, articles, and documentation/courses).
+Find 6 to 8 real, currently live learning resources across a mix of formats (YouTube videos, podcast episodes, articles, documentation and courses).
 
 Rules:
 - Every URL must be real, accurate, and currently live — never construct, guess, or recall a fake URL from memory.
@@ -331,31 +321,31 @@ Return the result strictly as a JSON array of objects with the following keys:
 - title: String
 - description: String
 - url: String
-- type: String (one of: 'video', 'course', 'article', 'documentation')
+- type: String (exactly one of: 'video', 'podcast', 'course', 'article', 'documentation')
 
 Do not include any markdown formatting or extra conversational text, output only the raw JSON array.`;
 
-    const response = await geminiKeyManager.generateContent(prompt, "gemini-2.5-flash");
-
-    let jsonText = response.text || "[]";
-    jsonText = jsonText.replace(/^```json/g, "").replace(/```$/g, "").trim();
-
-    let rawResources: unknown[] = [];
+    let generatedResources: GeneratedResource[] | null = null;
     try {
-      rawResources = JSON.parse(jsonText);
-    } catch (e) {
-      console.error("Failed to parse Gemini response", jsonText);
-      res.status(500).json({ error: "Failed to generate resources from AI" });
+      const response = await geminiKeyManager.generateContent(prompt, "gemini-2.5-flash");
+      generatedResources = parseGeneratedResources(response.text);
+      if (!generatedResources) {
+        console.error("Failed to parse Gemini response:", String(response.text ?? "").slice(0, 500));
+      }
+    } catch (error) {
+      console.error("Gemini request failed:", error);
+    }
+
+    if (!generatedResources || generatedResources.length === 0) {
+      reservedFor = null;
+      await refundDailySearchQuota(userId).catch((error) => console.error("Quota refund failed:", error));
+      res.status(502).json({
+        error: generatedResources
+          ? "No learning resources were found for that topic. Try rephrasing it."
+          : "The AI service didn't respond properly. Please try again — this search wasn't counted.",
+      });
       return;
     }
-
-    if (!Array.isArray(rawResources)) {
-      rawResources = [];
-    }
-
-    const generatedResources = rawResources
-      .map(normalizeGeneratedResource)
-      .filter((resource): resource is GeneratedResource => resource !== null);
 
     // Option A: Validate each URL concurrently to filter out hallucinated/broken links
     const validationResults = await Promise.all(
@@ -378,10 +368,10 @@ Do not include any markdown formatting or extra conversational text, output only
         userId: userId,
         resources: {
           create: validResources.map((r) => ({
-            title: r.title || "Untitled Resource",
-            description: r.description || null,
-            url: r.url || "#",
-            type: r.type || "article",
+            title: r.title,
+            description: r.description,
+            url: r.url,
+            type: r.type,
             source: "gemini",
           })),
         },
@@ -408,9 +398,13 @@ Do not include any markdown formatting or extra conversational text, output only
       })
     );
 
-    res.status(200).json({ resources: searchHistory.resources });
+    reservedFor = null;
+    res.status(200).json({ searchId: searchHistory.id, resources: searchHistory.resources });
   } catch (error) {
     console.error("Error in searchResources:", error);
+    if (reservedFor) {
+      await refundDailySearchQuota(reservedFor).catch((refundError) => console.error("Quota refund failed:", refundError));
+    }
     res.status(500).json({ error: "Internal server error" });
   }
 };

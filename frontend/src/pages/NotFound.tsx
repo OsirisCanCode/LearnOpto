@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { Sparkles, ArrowLeft, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -6,10 +5,6 @@ import { navigateTo, reloadCurrentPage } from "@/lib/navigation";
 import { SEOHead } from "@/components/seo/SEOHead";
 
 const NotFound = () => {
-  useEffect(() => {
-    console.error("404 Error: User attempted to access non-existent route:", window.location.pathname);
-  }, []);
-
   return (
     <div className="min-h-screen flex flex-col justify-between bg-background text-foreground font-inter relative overflow-hidden">
       <SEOHead

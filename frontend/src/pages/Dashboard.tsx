@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SearchBar } from "@/components/SearchBar";
 import { ResourceCard } from "@/components/ResourceCard";
@@ -12,6 +12,7 @@ import { SEOHead } from "@/components/seo/SEOHead";
 import { useAuth } from "@/components/auth/AuthContext";
 import { API_BASE_URL } from "@/lib/api";
 import { RecommendationsPanel, recommendationsQueryKey } from "@/components/RecommendationsPanel";
+import { takePendingSearch } from "@/lib/pendingSearch";
 
 type ResourceType = "youtube" | "podcast" | "documentation" | "course" | "video" | "article" | "audio" | "docs";
 
@@ -128,6 +129,8 @@ export default function Dashboard() {
 
   const [activeFeedId, setActiveFeedId] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<Resource[] | null>(null);
+  // History id of the results currently shown from a fresh search (cleared if that entry is deleted).
+  const [currentSearchId, setCurrentSearchId] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<string>("all");
   const [viewMode, setViewMode] = useState<"results" | "saved">("results");
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -216,6 +219,8 @@ export default function Dashboard() {
           : "Resource added to your saved library.",
       });
       queryClient.invalidateQueries({ queryKey: ["savedResources"] });
+      queryClient.invalidateQueries({ queryKey: ["userAnalytics"] });
+      queryClient.invalidateQueries({ queryKey: recommendationsQueryKey });
     },
     onError: (error) => {
       toast({
@@ -283,6 +288,7 @@ export default function Dashboard() {
     },
     onSuccess: (data) => {
       setSearchResults(data.resources);
+      setCurrentSearchId(typeof data.searchId === "string" ? data.searchId : null);
       setActiveFeedId(null);
       setViewMode("results");
       queryClient.invalidateQueries({ queryKey: ["searchHistory"] });
@@ -324,9 +330,10 @@ export default function Dashboard() {
         };
       });
 
-      if (activeFeedId === deletedId) {
+      if (activeFeedId === deletedId || currentSearchId === deletedId) {
         setActiveFeedId(null);
         setSearchResults(null);
+        setCurrentSearchId(null);
       }
 
       return { previousHistory };
@@ -343,6 +350,7 @@ export default function Dashboard() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["searchHistory"] });
+      queryClient.invalidateQueries({ queryKey: recommendationsQueryKey });
     },
   });
 
@@ -352,6 +360,36 @@ export default function Dashboard() {
     searchMutation.mutate(topic);
   };
 
+  // Run a search requested via /dashboard?q=… (topic & roadmap pages) or carried over sign-in.
+  const pendingSearchHandled = useRef(false);
+  useEffect(() => {
+    if (!userProfile || pendingSearchHandled.current) return;
+    pendingSearchHandled.current = true;
+    const pending = takePendingSearch();
+    if (pending) searchMutation.mutate(pending);
+  }, [userProfile, searchMutation]);
+
+  // "Visit Resource" is logged in the background; refresh the Viewed count shortly after.
+  const handleResourceOpened = () => {
+    window.setTimeout(() => queryClient.invalidateQueries({ queryKey: ["userAnalytics"] }), 1500);
+  };
+
+  const selectHistoryEntry = (id: string) => {
+    setSearchResults(null);
+    setCurrentSearchId(null);
+    setActiveFeedId(id);
+    setViewMode("results");
+  };
+
+  const historyEntryKeyDown = (event: React.KeyboardEvent, id: string, after?: () => void) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      selectHistoryEntry(id);
+      after?.();
+    }
+  };
+
   const handleRecommendedTopic = (topic: string) => {
     window.scrollTo({ top: 0, behavior: "smooth" });
     handleSearch(topic);
@@ -359,6 +397,7 @@ export default function Dashboard() {
 
   const handleCreateNewEntry = () => {
     setSearchResults(null);
+    setCurrentSearchId(null);
     setActiveFeedId(null);
     setViewMode("results");
     setTimeout(() => {
@@ -577,6 +616,7 @@ export default function Dashboard() {
                         isSaved={savedMap.has(resource.url)}
                         savedId={savedMap.get(resource.url)}
                         onToggleSave={(data) => toggleSaveMutation.mutate(data)}
+                        onOpen={handleResourceOpened}
                       />
                     </motion.div>
                   ))}
@@ -602,6 +642,7 @@ export default function Dashboard() {
                 isSearching={searchMutation.isPending}
                 savedMap={savedMap}
                 onToggleSave={(data) => toggleSaveMutation.mutate(data)}
+                onOpenResource={handleResourceOpened}
               />
             )}
           </motion.div>
@@ -636,12 +677,13 @@ export default function Dashboard() {
                     initial={{ opacity: 0, x: 12 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: 0.05 + i * 0.03 }}
-                    onClick={() => {
-                      setSearchResults(null);
-                      setActiveFeedId(query.id);
-                      setViewMode("results");
-                    }}
-                    className={`p-3 rounded-xl border transition-all cursor-pointer flex justify-between items-start group ${activeFeedId === query.id || (!activeFeedId && !searchResults && i === 0 && viewMode === "results")
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Show results for ${query.query}`}
+                    aria-pressed={activeFeedId === query.id}
+                    onClick={() => selectHistoryEntry(query.id)}
+                    onKeyDown={(e) => historyEntryKeyDown(e, query.id)}
+                    className={`p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl border transition-all cursor-pointer flex justify-between items-start group ${activeFeedId === query.id || (!activeFeedId && !searchResults && i === 0 && viewMode === "results")
                         ? "bg-card border-primary shadow-sm"
                         : "bg-card/60 border-border hover:border-primary/50 hover:bg-card"
                       }`}
@@ -661,6 +703,7 @@ export default function Dashboard() {
                         deleteHistoryMutation.mutate(query.id);
                       }}
                       title="Delete search entry"
+                      aria-label={`Delete search "${query.query}"`}
                       className="text-muted-foreground hover:text-destructive transition-colors min-w-[44px] min-h-[44px] p-2 flex items-center justify-center rounded-xl hover:bg-destructive/10 shrink-0 -mr-1"
                     >
                       <Trash2 className="w-4 h-4 text-destructive/70 group-hover:text-destructive" />
@@ -811,13 +854,16 @@ export default function Dashboard() {
                     history.map((query, i) => (
                       <div
                         key={query.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Show results for ${query.query}`}
+                        aria-pressed={activeFeedId === query.id}
                         onClick={() => {
-                          setSearchResults(null);
-                          setActiveFeedId(query.id);
-                          setViewMode("results");
+                          selectHistoryEntry(query.id);
                           setIsMobileSidebarOpen(false);
                         }}
-                        className={`p-3 rounded-xl border transition-all cursor-pointer flex justify-between items-start ${activeFeedId === query.id || (!activeFeedId && !searchResults && i === 0 && viewMode === "results")
+                        onKeyDown={(e) => historyEntryKeyDown(e, query.id, () => setIsMobileSidebarOpen(false))}
+                        className={`p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl border transition-all cursor-pointer flex justify-between items-start ${activeFeedId === query.id || (!activeFeedId && !searchResults && i === 0 && viewMode === "results")
                             ? "bg-card border-primary shadow-sm"
                             : "bg-card/60 border-border hover:border-primary/50 hover:bg-card"
                           }`}
@@ -837,6 +883,7 @@ export default function Dashboard() {
                             deleteHistoryMutation.mutate(query.id);
                           }}
                           title="Delete search entry"
+                          aria-label={`Delete search "${query.query}"`}
                           className="text-muted-foreground hover:text-destructive transition-colors min-w-[44px] min-h-[44px] p-2 flex items-center justify-center rounded-xl hover:bg-destructive/10 shrink-0 -mr-1"
                         >
                           <Trash2 className="w-4 h-4 text-destructive/70" />

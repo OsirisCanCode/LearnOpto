@@ -32,7 +32,7 @@ const PageLoader = () => (
 );
 
 const normalizePath = (path: string) => {
-  let cleaned = path.replace(/\/+/g, "/");
+  const cleaned = path.replace(/\/+/g, "/");
   if (cleaned !== "/" && cleaned.endsWith("/")) {
     return cleaned.slice(0, -1);
   }

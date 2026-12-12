@@ -75,21 +75,19 @@ export const getAnalytics = async (req: AuthenticatedRequest, res: Response): Pr
       return;
     }
 
-    let analytics = await prisma.userAnalytics.findUnique({
-      where: { userId },
-    });
+    // "Saved" is counted from the saved library itself, so re-saving a link or a failed
+    // background update can never make the number drift.
+    const [stored, savedCount] = await Promise.all([
+      prisma.userAnalytics.findUnique({ where: { userId } }),
+      prisma.savedResource.count({ where: { userId } }),
+    ]);
 
-    if (!analytics) {
-      analytics = await prisma.userAnalytics.create({
-        data: {
-          userId,
-          totalSearches: 0,
-          totalResourcesSaved: 0,
-          totalResourcesViewed: 0,
-          lastActivity: new Date(),
-        },
-      });
-    }
+    const analytics = {
+      totalSearches: stored?.totalSearches ?? 0,
+      totalResourcesViewed: stored?.totalResourcesViewed ?? 0,
+      totalResourcesSaved: savedCount,
+      lastActivity: stored?.lastActivity ?? null,
+    };
 
     res.status(200).json({ analytics });
   } catch (error) {

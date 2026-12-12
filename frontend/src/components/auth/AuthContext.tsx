@@ -15,7 +15,7 @@ interface AuthContextType {
   user: UserProfile | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  refetchUser: () => Promise<any>;
+  refetchUser: () => Promise<UserProfile | null | undefined>;
   logout: () => Promise<void>;
 }
 
@@ -23,7 +23,7 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   isLoading: true,
   isAuthenticated: false,
-  refetchUser: async () => {},
+  refetchUser: async () => null,
   logout: async () => {},
 });
 
@@ -42,8 +42,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           credentials: "include",
         });
         if (!res.ok) return null;
-        const data = await res.json();
-        return data.user || data;
+        // The API answers 200 { user: null } when signed out.
+        const data = (await res.json()) as { user?: UserProfile | null };
+        return data.user ?? null;
       } catch {
         return null;
       }
