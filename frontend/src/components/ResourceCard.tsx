@@ -1,4 +1,4 @@
-import { ExternalLink, Eye, Bookmark, BookmarkCheck } from "lucide-react";
+import { ExternalLink, TrendingUp, Bookmark, BookmarkCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { API_BASE_URL } from "@/lib/api";
@@ -98,8 +98,9 @@ export const ResourceCard = ({
               <Badge
                 variant="secondary"
                 className="gap-1 text-[11px] px-2.5 py-0.5 rounded-lg font-inter font-medium"
+                title="Popularity, as estimated by the AI when it picked this resource"
               >
-                <Eye className="h-3 w-3" />
+                <TrendingUp className="h-3 w-3" aria-hidden="true" />
                 {views}
               </Badge>
             )}
