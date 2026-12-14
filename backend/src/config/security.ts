@@ -1,4 +1,4 @@
-import { CookieOptions } from "express";
+import type { CookieOptions } from "express";
 
 const parsePositiveInt = (name: string, fallback: number): number => {
   const raw = process.env[name];
@@ -82,16 +82,14 @@ const rawAllowedOrigins = process.env.ALLOWED_ORIGINS
   ? parseOriginList(process.env.ALLOWED_ORIGINS)
   : [];
 
-const allowedOrigins = Array.from(
-  new Set([
-    frontendUrl,
-    ...rawAllowedOrigins,
-    "http://localhost:8080",
-    "http://127.0.0.1:8080",
-    "http://localhost:3000",
-    "http://localhost:8787",
-  ])
-);
+// Local dev origins are only trusted outside production, so a page on someone's localhost can
+// never make credentialed calls to the live API or become an OAuth return URL.
+const developmentOrigins =
+  process.env.NODE_ENV === "production"
+    ? []
+    : ["http://localhost:8080", "http://127.0.0.1:8080", "http://localhost:3000", "http://localhost:8787"];
+
+const allowedOrigins = Array.from(new Set([frontendUrl, ...rawAllowedOrigins, ...developmentOrigins]));
 
 export const authConfig = {
   jwtSecret: process.env.JWT_SECRET || "",
@@ -133,3 +131,15 @@ export const searchQuotaConfig = {
 };
 
 
+
+// Admins are defined only by this server-side allow-list of verified sign-in emails
+// (ADMIN_EMAILS, comma-separated, stored as a Cloudflare secret). Unset means no admins.
+const adminEmails = new Set(
+  (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter((email) => email.includes("@"))
+);
+
+export const isAdminEmail = (email: string | null | undefined): boolean =>
+  typeof email === "string" && adminEmails.has(email.trim().toLowerCase());

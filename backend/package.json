@@ -15,12 +15,14 @@
     "@google/genai": "^2.8.0",
     "@neondatabase/serverless": "^1.2.2",
     "@prisma/adapter-neon": "7.10.1",
+    "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "express": "^5.2.1",
     "helmet": "^8.2.0",
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261201.1",

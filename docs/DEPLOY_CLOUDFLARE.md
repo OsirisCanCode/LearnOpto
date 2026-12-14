@@ -36,9 +36,17 @@ across requests (`backend/src/lib/prisma.ts`).
    npx prisma migrate resolve --applied 20260804000000_auth_limits_and_usage
    npx prisma migrate resolve --applied 20261205000000_recommendations_and_auth_challenges
    npx prisma migrate resolve --applied 20261205120000_remove_password_and_passkey_auth
+   npx prisma migrate resolve --applied 20261214000000_admin_panel   # once applied, see below
    ```
-   (The last two were applied by hand in Neon's SQL editor on 2026-12-05.) A brand-new database
-   only needs `npx prisma migrate deploy`.
+   (The 2026-12-05 migrations were applied by hand in Neon's SQL editor.) A brand-new database
+   only needs `npx prisma migrate deploy`; every migration now runs cleanly from an empty database.
+
+   **Admin panel migration (`20261214000000_admin_panel`).** Apply it *before* deploying the code
+   that uses it: from then on every signed-in request reads `User.tokenVersion`/`blockedAt`, so a
+   Worker running against a database without those columns would reject every session. The SQL
+   only adds columns, a table and indexes (with `IF NOT EXISTS`), so the code that is live keeps
+   working after it runs. Paste `backend/prisma/migrations/20261214000000_admin_panel/migration.sql`
+   into Neon's SQL editor, or run `npx prisma migrate deploy` once the database is baselined.
 
 4. **Secrets.** Stored in Cloudflare, never in git. The easiest way is the deploy script, which asks
    for each value at a hidden prompt, generates `JWT_SECRET`, deploys, and deletes its temp file:
@@ -55,8 +63,9 @@ across requests (`backend/src/lib/prisma.ts`).
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud → project **learn-opto** → Clients → *Web client 1* |
    | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub → Settings → Developer settings → OAuth Apps → *LearnOpto* |
    | `RESEND_API_KEY` | optional; without it, login-alert emails are only logged |
+   | `ADMIN_EMAILS` | comma-separated sign-in emails allowed into `/admin`; unset means no admins. Kept as a secret so the address isn't in the public repo |
 
-   Non-secret settings (URLs, cookie options, RP ID) are `vars` in `wrangler.jsonc`.
+   Non-secret settings (URLs, cookie options) are `vars` in `wrangler.jsonc`.
 
 5. **OAuth redirect URIs.** The Google client and the GitHub OAuth app must both list
    `https://learnopto.site/api/auth/google/callback` / `https://learnopto.site/api/auth/github/callback`.
@@ -93,3 +102,12 @@ cd ../frontend && npm install && npm run dev   # http://localhost:8080, calls th
 ```
 
 Tests: `cd backend && npm test`.
+
+## Admin panel
+
+`/admin` is for the emails in the `ADMIN_EMAILS` secret. Signing in with one of them (Google or
+GitHub, verified email only) lands on the admin panel; everyone else lands on the dashboard and gets
+a 404 at `/admin` and at every `/api/admin/*` route. The server decides on every request, from the
+session's current database row and the allow-list, so nothing in the browser can grant access.
+Admin actions (suspend, sign out everywhere, reset quota, delete) are written to `AdminAuditLog`.
+To add or remove an admin: `npx wrangler secret put ADMIN_EMAILS` (takes effect immediately).

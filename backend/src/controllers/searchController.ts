@@ -6,6 +6,7 @@ import { runInBackground } from "../lib/background";
 import { geminiKeyManager } from "../lib/geminiKeyManager";
 import { AuthenticatedRequest } from "../middleware/authMiddleware";
 import { searchQuotaConfig } from "../config/security";
+import { nextUtcDay, startOfUtcDay } from "../utils/searchQuota";
 import { schemas, sendValidationError, validateBody } from "../utils/requestValidation";
 import { GeneratedResource, parseGeneratedResources } from "../services/aiResources";
 
@@ -16,16 +17,6 @@ type SearchRequest = {
 const urlValidationConfig = {
   timeoutMs: 3500,
   maxRedirects: 3,
-};
-
-const startOfUtcDay = (date: Date): Date => {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-};
-
-const nextUtcDay = (date: Date): Date => {
-  const next = startOfUtcDay(date);
-  next.setUTCDate(next.getUTCDate() + 1);
-  return next;
 };
 
 const consumeDailySearchQuota = async (

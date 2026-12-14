@@ -3,15 +3,15 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { SearchBar } from "@/components/SearchBar";
 import { ResourceCard } from "@/components/ResourceCard";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Clock, ShieldCheck, Trash2, BookmarkCheck, Sparkles, LogOut, Loader2, Plus, X } from "lucide-react";
+import { Clock, Trash2, BookmarkCheck, Sparkles, Loader2, Plus, X, Gauge } from "lucide-react";
 import { motion, AnimatePresence, Variants } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { navigateTo, reloadCurrentPage } from "@/lib/navigation";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { useAuth } from "@/components/auth/AuthContext";
-import { API_BASE_URL } from "@/lib/api";
+import { API_BASE_URL, handleRejectedSession } from "@/lib/api";
 import { RecommendationsPanel, recommendationsQueryKey } from "@/components/RecommendationsPanel";
+import { AccountMenu } from "@/components/AccountMenu";
 import { takePendingSearch } from "@/lib/pendingSearch";
 
 type ResourceType = "youtube" | "podcast" | "documentation" | "course" | "video" | "article" | "audio" | "docs";
@@ -121,9 +121,11 @@ const normalizeResourceType = (type: string): ResourceType => {
   return resourceTypes.has(type as ResourceType) ? (type as ResourceType) : "documentation";
 };
 
+const STARTER_TOPICS = ["Python for beginners", "React fundamentals", "System design basics", "SQL joins", "Machine learning intro"];
+
 export default function Dashboard() {
   const { toast } = useToast();
-  const { user: userProfile, logout } = useAuth();
+  const { user: userProfile } = useAuth();
   const queryClient = useQueryClient();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -131,6 +133,10 @@ export default function Dashboard() {
   const [searchResults, setSearchResults] = useState<Resource[] | null>(null);
   // History id of the results currently shown from a fresh search (cleared if that entry is deleted).
   const [currentSearchId, setCurrentSearchId] = useState<string | null>(null);
+  // Topic of the results from a fresh search (history entries carry their own).
+  const [currentSearchTopic, setCurrentSearchTopic] = useState<string | null>(null);
+  // "New search" clears the feed; without this flag the latest history entry would show again.
+  const [isBlankEntry, setIsBlankEntry] = useState(false);
   const [activeFilter, setActiveFilter] = useState<string>("all");
   const [viewMode, setViewMode] = useState<"results" | "saved">("results");
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -142,10 +148,7 @@ export default function Dashboard() {
       const res = await fetch(`${API_BASE_URL}/api/search/history`, {
         credentials: "include",
       });
-      if (res.status === 401) {
-        navigateTo("/login");
-        throw new Error("Unauthorized");
-      }
+      if (await handleRejectedSession(res, queryClient)) throw new Error("Your session has ended. Please sign in again.");
       if (!res.ok) throw new Error("Failed to fetch history");
       return res.json();
     },
@@ -161,10 +164,7 @@ export default function Dashboard() {
       const res = await fetch(`${API_BASE_URL}/api/resources/saved`, {
         credentials: "include",
       });
-      if (res.status === 401) {
-        navigateTo("/login");
-        throw new Error("Unauthorized");
-      }
+      if (await handleRejectedSession(res, queryClient)) throw new Error("Your session has ended. Please sign in again.");
       if (!res.ok) throw new Error("Failed to fetch saved resources");
       return res.json();
     },
@@ -232,7 +232,10 @@ export default function Dashboard() {
   });
 
   // Fetch User Analytics
-  const { data: analyticsData } = useQuery<{ analytics: { totalSearches: number; totalResourcesSaved: number; totalResourcesViewed: number } }>({
+  const { data: analyticsData } = useQuery<{
+    analytics: { totalSearches: number; totalResourcesSaved: number; totalResourcesViewed: number };
+    searchQuota?: { used: number; limit: number; remaining: number; resetAt: string };
+  }>({
     queryKey: ["userAnalytics"],
     queryFn: async () => {
       const res = await fetch(`${API_BASE_URL}/api/user/analytics`, { credentials: "include" });
@@ -279,15 +282,14 @@ export default function Dashboard() {
         credentials: "include",
         body: JSON.stringify({ topic }),
       });
-      if (res.status === 401) {
-        navigateTo("/login");
-        throw new Error("Unauthorized");
-      }
+      if (await handleRejectedSession(res, queryClient)) throw new Error("Your session has ended. Please sign in again.");
       if (!res.ok) throw new Error(await getApiErrorMessage(res, "Search failed"));
       return res.json();
     },
-    onSuccess: (data) => {
+    onSuccess: (data, topic) => {
       setSearchResults(data.resources);
+      setCurrentSearchTopic(topic.trim());
+      setIsBlankEntry(false);
       setCurrentSearchId(typeof data.searchId === "string" ? data.searchId : null);
       setActiveFeedId(null);
       setViewMode("results");
@@ -311,10 +313,7 @@ export default function Dashboard() {
         method: "DELETE",
         credentials: "include",
       });
-      if (res.status === 401) {
-        navigateTo("/login");
-        throw new Error("Unauthorized");
-      }
+      if (await handleRejectedSession(res, queryClient)) throw new Error("Your session has ended. Please sign in again.");
       if (!res.ok) throw new Error(await getApiErrorMessage(res, "Failed to delete history item"));
       return res.json();
     },
@@ -334,6 +333,7 @@ export default function Dashboard() {
         setActiveFeedId(null);
         setSearchResults(null);
         setCurrentSearchId(null);
+        setCurrentSearchTopic(null);
       }
 
       return { previousHistory };
@@ -377,6 +377,8 @@ export default function Dashboard() {
   const selectHistoryEntry = (id: string) => {
     setSearchResults(null);
     setCurrentSearchId(null);
+    setCurrentSearchTopic(null);
+    setIsBlankEntry(false);
     setActiveFeedId(id);
     setViewMode("results");
   };
@@ -398,7 +400,9 @@ export default function Dashboard() {
   const handleCreateNewEntry = () => {
     setSearchResults(null);
     setCurrentSearchId(null);
+    setCurrentSearchTopic(null);
     setActiveFeedId(null);
+    setIsBlankEntry(true);
     setViewMode("results");
     setTimeout(() => {
       searchInputRef.current?.focus();
@@ -440,10 +444,23 @@ export default function Dashboard() {
     } else if (activeFeedId) {
       const activeQuery = history.find((q) => q.id === activeFeedId);
       if (activeQuery) rawResources = activeQuery.resources;
-    } else if (history.length > 0) {
+    } else if (history.length > 0 && !isBlankEntry) {
       rawResources = history[0].resources;
     }
   }
+
+  // What the results panel is showing, for its heading.
+  const shownHistoryEntry = searchResults
+    ? null
+    : activeFeedId
+      ? history.find((q) => q.id === activeFeedId) ?? null
+      : !isBlankEntry
+        ? history[0] ?? null
+        : null;
+  const shownTopic = searchResults ? currentSearchTopic : shownHistoryEntry?.query ?? null;
+  const highlightedHistoryId = searchResults ? currentSearchId : shownHistoryEntry?.id ?? null;
+  const searchQuota = analyticsData?.searchQuota;
+  const isNewLearner = !isLoadingHistory && history.length === 0 && !searchResults;
 
   // Filter resources by type
   const filteredResources =
@@ -476,11 +493,8 @@ export default function Dashboard() {
         className="border-b border-border bg-background/90 backdrop-blur-md sticky top-0 z-40 px-6 h-16 flex items-center justify-between"
       >
         <a
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            reloadCurrentPage();
-          }}
+          href="/"
+          aria-label="LearnOpto home"
           className="flex items-center gap-2 hover:opacity-80 transition-opacity"
         >
           <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
@@ -489,7 +503,7 @@ export default function Dashboard() {
           <span className="text-lg font-semibold tracking-tight font-poppins">LearnOpto</span>
         </a>
 
-        <div className="flex items-center gap-2 sm:gap-4">
+        <div className="flex items-center gap-1.5 sm:gap-4">
           <Button
             variant="outline"
             size="sm"
@@ -497,18 +511,11 @@ export default function Dashboard() {
             className="lg:hidden text-xs font-medium gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border-border hover:bg-accent"
           >
             <Clock className="w-3.5 h-3.5 text-primary" />
-            <span>History & Stats</span>
+            <span className="hidden min-[400px]:inline">History & Stats</span>
+            <span className="sr-only min-[400px]:hidden">History & Stats</span>
           </Button>
           <ThemeToggle />
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={logout}
-            className="text-xs font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1.5 transition-all duration-200 rounded-xl"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Log out</span>
-          </Button>
+          <AccountMenu current="dashboard" />
         </div>
       </motion.header>
 
@@ -528,6 +535,16 @@ export default function Dashboard() {
 
         <motion.div variants={sectionVariants} className="w-full max-w-2xl mb-2">
           <SearchBar ref={searchInputRef} onSearch={handleSearch} isLoading={searchMutation.isPending} />
+          {searchQuota && (
+            <p
+              className={`mt-2 flex items-center justify-center gap-1.5 text-[11px] ${searchQuota.remaining === 0 ? "text-destructive" : "text-muted-foreground"}`}
+            >
+              <Gauge className="w-3.5 h-3.5" />
+              {searchQuota.remaining === 0
+                ? `You've used all ${searchQuota.limit} searches for today. More at ${new Date(searchQuota.resetAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+                : `${searchQuota.remaining} of ${searchQuota.limit} searches left today`}
+            </p>
+          )}
         </motion.div>
       </div>
 
@@ -585,6 +602,17 @@ export default function Dashboard() {
               </div>
             </div>
 
+            {viewMode === "results" && shownTopic && !searchMutation.isPending && (
+              <div className="mt-5 mb-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <h2 className="font-poppins text-base sm:text-lg font-semibold text-foreground break-words">
+                  Results for “{shownTopic}”
+                </h2>
+                {shownHistoryEntry && (
+                  <span className="text-[11px] text-muted-foreground">from {formatDate(shownHistoryEntry.createdAt)}</span>
+                )}
+              </div>
+            )}
+
             {/* Loading / Grid / Empty State */}
             {searchMutation.isPending ? (
               <div className="p-8 sm:p-12 text-center border border-dashed border-border rounded-2xl bg-card">
@@ -630,9 +658,25 @@ export default function Dashboard() {
                       ? "Nothing saved yet — click the bookmark icon on any resource to save it here."
                       : `No ${activeFilter} saved resources found.`
                     : activeFilter === "all"
-                      ? "Enter a topic above to generate a curated learning feed."
+                      ? isNewLearner
+                        ? "Welcome! Type anything you want to learn above, or start with one of these:"
+                        : "Enter a topic above to generate a curated learning feed."
                       : `No ${activeFilter} resources found.`}
                 </p>
+                {viewMode === "results" && activeFilter === "all" && isNewLearner && (
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    {STARTER_TOPICS.map((topic) => (
+                      <button
+                        key={topic}
+                        onClick={() => handleSearch(topic)}
+                        disabled={searchMutation.isPending}
+                        className="rounded-full border border-border bg-background px-3.5 py-2 text-xs font-medium text-foreground hover:border-primary/50 hover:bg-accent disabled:opacity-50"
+                      >
+                        {topic}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -650,14 +694,14 @@ export default function Dashboard() {
 
         {/* Right Sidebar Column */}
         <div className="p-6 sm:p-8 flex flex-col gap-6 bg-muted/20">
-          {/* Create New Entry Button */}
+          {/* New Search Button */}
           <motion.div custom={0} variants={sidebarItemVariants} initial="hidden" animate="visible">
             <Button
               onClick={handleCreateNewEntry}
               className="w-full h-11 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl font-medium text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-all"
             >
               <Plus className="w-4 h-4" />
-              Create New Entry
+              New Search
             </Button>
           </motion.div>
 
@@ -680,10 +724,10 @@ export default function Dashboard() {
                     role="button"
                     tabIndex={0}
                     aria-label={`Show results for ${query.query}`}
-                    aria-pressed={activeFeedId === query.id}
+                    aria-pressed={viewMode === "results" && highlightedHistoryId === query.id}
                     onClick={() => selectHistoryEntry(query.id)}
                     onKeyDown={(e) => historyEntryKeyDown(e, query.id)}
-                    className={`p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl border transition-all cursor-pointer flex justify-between items-start group ${activeFeedId === query.id || (!activeFeedId && !searchResults && i === 0 && viewMode === "results")
+                    className={`p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl border transition-all cursor-pointer flex justify-between items-start group ${viewMode === "results" && highlightedHistoryId === query.id
                         ? "bg-card border-primary shadow-sm"
                         : "bg-card/60 border-border hover:border-primary/50 hover:bg-card"
                       }`}
@@ -693,7 +737,7 @@ export default function Dashboard() {
                         {query.query}
                       </p>
                       <p className="text-[11px] text-muted-foreground mt-0.5">
-                        {formatDate(query.createdAt)} · {query.resources?.length || 0} items
+                        {formatDate(query.createdAt)} · {query.resources?.length || 0} {(query.resources?.length || 0) === 1 ? "item" : "items"}
                       </p>
                     </div>
 
@@ -827,7 +871,7 @@ export default function Dashboard() {
                 </Button>
               </div>
 
-              {/* Create New Entry Button */}
+              {/* New Search Button */}
               <div>
                 <Button
                   onClick={() => {
@@ -837,7 +881,7 @@ export default function Dashboard() {
                   className="w-full h-11 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl font-medium text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
                   <Plus className="w-4 h-4" />
-                  Create New Entry
+                  New Search
                 </Button>
               </div>
 
@@ -857,13 +901,13 @@ export default function Dashboard() {
                         role="button"
                         tabIndex={0}
                         aria-label={`Show results for ${query.query}`}
-                        aria-pressed={activeFeedId === query.id}
+                        aria-pressed={viewMode === "results" && highlightedHistoryId === query.id}
                         onClick={() => {
                           selectHistoryEntry(query.id);
                           setIsMobileSidebarOpen(false);
                         }}
                         onKeyDown={(e) => historyEntryKeyDown(e, query.id, () => setIsMobileSidebarOpen(false))}
-                        className={`p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl border transition-all cursor-pointer flex justify-between items-start ${activeFeedId === query.id || (!activeFeedId && !searchResults && i === 0 && viewMode === "results")
+                        className={`p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl border transition-all cursor-pointer flex justify-between items-start ${viewMode === "results" && highlightedHistoryId === query.id
                             ? "bg-card border-primary shadow-sm"
                             : "bg-card/60 border-border hover:border-primary/50 hover:bg-card"
                           }`}
@@ -873,7 +917,7 @@ export default function Dashboard() {
                             {query.query}
                           </p>
                           <p className="text-[11px] text-muted-foreground mt-0.5">
-                            {formatDate(query.createdAt)} · {query.resources?.length || 0} items
+                            {formatDate(query.createdAt)} · {query.resources?.length || 0} {(query.resources?.length || 0) === 1 ? "item" : "items"}
                           </p>
                         </div>
 

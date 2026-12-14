@@ -7,6 +7,7 @@ import { TemporaryStore } from "../utils/temporaryStore";
 import { sendLoginAlertEmail } from "../services/emailService";
 import { runInBackground } from "../lib/background";
 import { getClientIp } from "../middleware/rateLimiters";
+import type { AuthenticatedRequest } from "../middleware/authMiddleware";
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
@@ -125,31 +126,47 @@ const findOrCreateOAuthUser = async (profile: OAuthProfile) => {
   });
 };
 
-export const me = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const userId = (req as Request & { userId?: string }).userId;
-    if (!userId) {
-      res.status(200).json({ user: null });
-      return;
-    }
+type SignedInUser = { id: string; email: string; name: string | null; tokenVersion: number; blockedAt: Date | null };
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, email: true, name: true, image: true, role: true }
-    });
-
-    if (!user) {
-      // Valid token for a deleted account: treat as signed out and clear the stale cookie.
-      clearAuthCookie(res);
-      res.status(200).json({ user: null });
-      return;
-    }
-
-    res.status(200).json({ user });
-  } catch (error) {
-    console.error("Me endpoint error:", error);
-    res.status(500).json({ error: "Internal server error" });
+/** Issues the session for a verified OAuth user, unless an admin has suspended the account. */
+const completeOAuthSignIn = (req: Request, res: Response, user: SignedInUser, returnUrl: string): void => {
+  if (user.blockedAt) {
+    clearAuthCookie(res);
+    redirectToLogin(res, "AccountSuspended", returnUrl);
+    return;
   }
+
+  setAuthCookie(res, signAuthToken(user.id, user.tokenVersion));
+
+  runInBackground("login-email", sendLoginAlertEmail({
+    toEmail: user.email,
+    userName: user.name || undefined,
+    userAgent: req.headers["user-agent"],
+    ipAddress: getClientIp(req),
+  }));
+
+  // The login page refetches the session and sends admins to /admin, everyone else to /dashboard.
+  res.redirect(`${returnUrl}/login?success=true`);
+};
+
+export const me = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  // optionalAuth already validated the cookie against the database (and cleared a stale one).
+  res.setHeader("Cache-Control", "no-store");
+  if (!req.authUser) {
+    res.status(200).json(req.sessionSuspended ? { user: null, suspended: true } : { user: null });
+    return;
+  }
+  res.status(200).json({ user: req.authUser });
+};
+
+/** Revokes every session of the signed-in user (all devices), including this one. */
+export const logoutEverywhere = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  await prisma.user.update({
+    where: { id: req.userId },
+    data: { tokenVersion: { increment: 1 } },
+  });
+  clearAuthCookie(res);
+  res.status(200).json({ success: true });
 };
 
 export const googleLoginRedirect = async (req: Request, res: Response): Promise<void> => {
@@ -244,19 +261,7 @@ export const googleCallback = async (req: Request, res: Response): Promise<void>
       image: profileData.picture || null,
     });
 
-    const token = signAuthToken(user.id);
-    setAuthCookie(res, token);
-
-    // Asynchronously send Google login notification email
-    runInBackground("login-email", sendLoginAlertEmail({
-      toEmail: user.email,
-      userName: user.name || undefined,
-      userAgent: req.headers["user-agent"],
-      ipAddress: getClientIp(req),
-    }));
-
-    // Redirect to login with success flag (so frontend triggers the Granted animation)
-    res.redirect(`${returnUrl}/login?success=true`);
+    completeOAuthSignIn(req, res, user, returnUrl);
   } catch (error) {
     console.error("Google Callback Error:", error);
     redirectToLogin(res, "InternalServerError", returnUrl);
@@ -377,18 +382,7 @@ export const githubCallback = async (req: Request, res: Response): Promise<void>
       image: userData.avatar_url || null,
     });
 
-    const token = signAuthToken(user.id);
-    setAuthCookie(res, token);
-
-    // Asynchronously send GitHub login notification email
-    runInBackground("login-email", sendLoginAlertEmail({
-      toEmail: user.email,
-      userName: user.name || undefined,
-      userAgent: req.headers["user-agent"],
-      ipAddress: getClientIp(req),
-    }));
-
-    res.redirect(`${returnUrl}/login?success=true`);
+    completeOAuthSignIn(req, res, user, returnUrl);
   } catch (error) {
     console.error("Github Callback Error:", error);
     redirectToLogin(res, "InternalServerError", returnUrl);

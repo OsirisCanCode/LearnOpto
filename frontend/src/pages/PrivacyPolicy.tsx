@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { Sparkles, ShieldCheck, Database, Lock, Eye, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { navigateBack, reloadCurrentPage } from "@/lib/navigation";
+import { navigateBack } from "@/lib/navigation";
 
 import { SEOHead } from "@/components/seo/SEOHead";
 
@@ -23,11 +23,8 @@ export default function PrivacyPolicy() {
       {/* Header */}
       <header className="w-full px-6 py-4 flex items-center justify-between border-b border-border/40 bg-background/80 backdrop-blur-md sticky top-0 z-40">
         <a
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            reloadCurrentPage();
-          }}
+          href="/"
+          aria-label="LearnOpto home"
           className="flex items-center gap-2 hover:opacity-80 transition-opacity"
         >
           <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
@@ -66,7 +63,7 @@ export default function PrivacyPolicy() {
               Privacy Policy
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Last updated: August 2026 · Effective for all LearnOpto users
+              Last updated: December 2026 · Effective for all LearnOpto users
             </p>
           </div>
 
@@ -82,7 +79,8 @@ export default function PrivacyPolicy() {
               <li><strong>Account Identification:</strong> Email address, display name, and avatar image provided during Google or GitHub OAuth authentication.</li>
               <li><strong>Search History:</strong> Topics, keywords, and dates of learning requests submitted to our Gemini curation engine.</li>
               <li><strong>Library & Preferences:</strong> Resources you bookmark/save to your personal library and format preferences (videos, podcasts, docs, courses).</li>
-              <li><strong>Interaction Telemetry:</strong> Anonymized interaction logs when you click or open curated resource links.</li>
+              <li><strong>Interaction Logs:</strong> Which curated links you open or save, linked to your account, used for your stats and recommendations.</li>
+              <li><strong>Usage Counters:</strong> How many searches you make per day (for the daily limit) and when you last signed in.</li>
             </ul>
           </div>
 
@@ -108,13 +106,38 @@ export default function PrivacyPolicy() {
               We employ strict security practices to safeguard your session and data:
             </p>
             <ul className="list-disc list-inside text-xs sm:text-sm text-muted-foreground space-y-2 pl-2">
-              <li>Authentication tokens are stored strictly in HTTP-only, encrypted JWT cookies to prevent XSS vulnerability.</li>
+              <li>Your session is a signed token in an HTTP-only, Secure cookie that page scripts cannot read. You can end every session at once with "Sign out of all devices".</li>
               <li>All API communication is transmitted over TLS/HTTPS encrypted connections.</li>
               <li>We strictly do <strong>NOT</strong> sell, rent, or trade your personal data to advertising networks or third-party brokers.</li>
             </ul>
           </div>
 
-          {/* Section 4: Contact */}
+          {/* Section 4: Who processes your data */}
+          <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 space-y-4">
+            <h2 className="text-lg font-bold font-poppins flex items-center gap-2 text-foreground">
+              <Database className="w-5 h-5 text-primary" /> 4. Services That Process Your Data
+            </h2>
+            <ul className="list-disc list-inside text-xs sm:text-sm text-muted-foreground space-y-2 pl-2">
+              <li><strong>Cloudflare</strong> hosts the website and API.</li>
+              <li><strong>Neon</strong> hosts the database that stores your account and library.</li>
+              <li><strong>Google Gemini</strong> receives the topics you search for, to find resources and suggest what to learn next.</li>
+              <li><strong>Google and GitHub</strong> handle sign-in and share your verified email, name and avatar with us.</li>
+            </ul>
+          </div>
+
+          {/* Section 5: Your choices & admin access */}
+          <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 space-y-4">
+            <h2 className="text-lg font-bold font-poppins flex items-center gap-2 text-foreground">
+              <Eye className="w-5 h-5 text-primary" /> 5. Your Choices & Who Can See Your Data
+            </h2>
+            <ul className="list-disc list-inside text-xs sm:text-sm text-muted-foreground space-y-2 pl-2">
+              <li>You can delete any search from your history, and remove saved resources, at any time.</li>
+              <li>You can permanently delete your account and all of its data from the account menu on your dashboard ("Delete my account").</li>
+              <li>The site operator can view account details and activity in an admin panel to run the service and stop abuse (for example, suspending an account). Every admin action is logged.</li>
+            </ul>
+          </div>
+
+          {/* Section 6: Contact */}
           <div className="text-xs text-muted-foreground pt-4 border-t border-border">
             For questions or requests regarding your data, contact privacy@learnopto.dev.
           </div>

@@ -20,6 +20,11 @@ model User {
 
   role String @default("user")
 
+  // Bumped to revoke every session of this user (admin "sign out everywhere", suspension).
+  tokenVersion Int       @default(0)
+  // Set while the account is suspended by an admin; suspended users cannot sign in or call the API.
+  blockedAt    DateTime?
+
   searchCount         Int       @default(0)
   dailySearchCount    Int       @default(0)
   dailySearchDate     DateTime?
@@ -39,6 +44,7 @@ model User {
 
   @@unique([provider, providerId])
   @@index([email])
+  @@index([createdAt])
 }
 
 model SearchHistory {
@@ -191,3 +197,18 @@ model UserRecommendation {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+
+// Every change an admin makes (suspend, delete, quota reset...). Kept when the target user is
+// deleted, so the email is copied instead of linked.
+model AdminAuditLog {
+  id           String   @id @default(uuid())
+  adminEmail   String
+  action       String
+  targetUserId String?
+  targetEmail  String?
+  details      Json?
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}

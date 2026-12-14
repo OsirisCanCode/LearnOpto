@@ -36,6 +36,7 @@ ask GOOGLE_CLIENT_SECRET "Google Cloud OAuth client secret"
 ask GITHUB_CLIENT_ID     "GitHub OAuth app client ID"
 ask GITHUB_CLIENT_SECRET "GitHub OAuth app client secret"
 ask RESEND_API_KEY       "optional: Resend key for login-alert emails"
+ask ADMIN_EMAILS         "comma-separated emails allowed into /admin (empty = keep current)"
 
 echo "Building frontend..." >&2
 npm --prefix ../frontend run build >/dev/null

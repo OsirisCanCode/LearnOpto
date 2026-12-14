@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { navigateTo, reloadCurrentPage } from "@/lib/navigation";
+import { navigateTo } from "@/lib/navigation";
+import { homePathFor, useAuth } from "@/components/auth/AuthContext";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   Search,
@@ -27,6 +28,11 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { buildWebSiteSchema, buildOrganizationSchema, buildSoftwareApplicationSchema } from "@/components/seo/schemaHelpers";
 
 export default function Index() {
+  // Signed-in visitors go straight to their dashboard (or the admin panel) instead of sign-in.
+  const { user, isAuthenticated } = useAuth();
+  const appPath = isAuthenticated ? homePathFor(user) : "/login";
+  const appLabel = isAuthenticated ? (user?.isAdmin ? "Admin Panel" : "Open Dashboard") : "Sign In";
+  const startLabel = isAuthenticated ? (user?.isAdmin ? "Open Admin Panel" : "Go to My Dashboard") : "Start Learning Free";
   const featuresAnimation = useScrollAnimation();
   const howItWorksAnimation = useScrollAnimation();
   const demoAnimation = useScrollAnimation();
@@ -83,11 +89,8 @@ export default function Index() {
       <header className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/40">
         <div className="container mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
-              reloadCurrentPage();
-            }}
+            href="/"
+          aria-label="LearnOpto home"
             className="flex items-center gap-2 hover:opacity-80 transition-opacity"
           >
             <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center shadow-sm">
@@ -101,11 +104,11 @@ export default function Index() {
           <div className="flex items-center gap-3 sm:gap-4">
             <ThemeToggle />
             <Button
-              onClick={() => navigateTo("/login")}
+              onClick={() => navigateTo(appPath)}
               size="sm"
               className="text-xs sm:text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm h-9 px-4 rounded-xl transition-all"
             >
-              Sign In
+              {appLabel}
             </Button>
           </div>
         </div>
@@ -155,11 +158,11 @@ export default function Index() {
               className="flex flex-col sm:flex-row justify-center items-center gap-3 pt-2"
             >
               <Button
-                onClick={() => navigateTo("/login")}
+                onClick={() => navigateTo(appPath)}
                 size="lg"
                 className="w-full sm:w-auto h-12 px-8 text-sm sm:text-base font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-md hover:shadow-lg rounded-xl transition-all flex items-center gap-2"
               >
-                Start Learning Free
+                {startLabel}
                 <ArrowRight className="w-4 h-4" />
               </Button>
 
@@ -455,14 +458,14 @@ export default function Index() {
               Ready to supercharge your learning?
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground mb-8 max-w-md mx-auto relative z-10">
-              Join thousands of self-directed learners skipping search fatigue. Jump straight into the best resources for your next goal.
+              Skip the search fatigue. Jump straight into the best resources for your next goal.
             </p>
             <Button
-              onClick={() => navigateTo("/login")}
+              onClick={() => navigateTo(appPath)}
               size="lg"
               className="h-12 px-8 text-base font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-md rounded-xl transition-all relative z-10"
             >
-              Start Learning Free
+              {startLabel}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </div>

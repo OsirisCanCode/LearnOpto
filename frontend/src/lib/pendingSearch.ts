@@ -37,3 +37,12 @@ export const takePendingSearch = (): string | null => {
   }
   return fromUrl ?? fromStorage;
 };
+
+/** True when a search is waiting to run after sign-in (decides where sign-in lands). */
+export const hasPendingSearch = (): boolean => {
+  try {
+    return clean(sessionStorage.getItem(KEY)) !== null;
+  } catch {
+    return false;
+  }
+};

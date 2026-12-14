@@ -1,7 +1,9 @@
 # Copy to .dev.vars (gitignored) for `npm run dev` (wrangler dev on http://localhost:8787).
 NODE_ENV=development
 JWT_SECRET=replace-with-32-plus-random-characters
-# Neon dev branch connection string (Neon → Connect → pooled)
+# Neon dev branch connection string (Neon → Connect → pooled), or a local Postgres such as
+# postgresql://postgres@localhost:5432/learnopto (localhost URLs use node-postgres automatically;
+# create the schema with `npx prisma migrate deploy`).
 DATABASE_URL=
 GEMINI_API_KEYS=
 FRONTEND_URL=http://localhost:8080
@@ -14,3 +16,5 @@ GITHUB_CLIENT_SECRET=
 GITHUB_REDIRECT_URI=http://localhost:8787/api/auth/github/callback
 # Production sets learnopto.site; leave empty locally so cookies stay on localhost.
 AUTH_COOKIE_DOMAIN=
+# Comma-separated sign-in emails that may open /admin. Empty means nobody.
+ADMIN_EMAILS=

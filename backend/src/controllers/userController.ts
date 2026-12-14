@@ -2,6 +2,9 @@ import { Response } from "express";
 import prisma from "../lib/prisma";
 import { AuthenticatedRequest } from "../middleware/authMiddleware";
 import { schemas, sendValidationError, validateBody } from "../utils/requestValidation";
+import { describeDailyQuota } from "../utils/searchQuota";
+import { searchQuotaConfig } from "../config/security";
+import { clearAuthCookie } from "../utils/authSession";
 
 type PreferencesRequest = {
   preferredSources: string[];
@@ -77,9 +80,10 @@ export const getAnalytics = async (req: AuthenticatedRequest, res: Response): Pr
 
     // "Saved" is counted from the saved library itself, so re-saving a link or a failed
     // background update can never make the number drift.
-    const [stored, savedCount] = await Promise.all([
+    const [stored, savedCount, quotaUser] = await Promise.all([
       prisma.userAnalytics.findUnique({ where: { userId } }),
       prisma.savedResource.count({ where: { userId } }),
+      prisma.user.findUnique({ where: { id: userId }, select: { dailySearchCount: true, dailySearchDate: true } }),
     ]);
 
     const analytics = {
@@ -88,10 +92,30 @@ export const getAnalytics = async (req: AuthenticatedRequest, res: Response): Pr
       totalResourcesSaved: savedCount,
       lastActivity: stored?.lastActivity ?? null,
     };
+    const searchQuota = describeDailyQuota(quotaUser ?? { dailySearchCount: 0, dailySearchDate: null }, searchQuotaConfig.dailyQuota);
 
-    res.status(200).json({ analytics });
+    res.status(200).json({ analytics, searchQuota });
   } catch (error) {
     console.error("Error fetching analytics:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+/**
+ * Permanently deletes the signed-in user's account and everything linked to it (searches, saved
+ * library, preferences, analytics, recommendations). The body must be {"confirm": "DELETE"}.
+ */
+export const deleteAccount = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  if (req.body?.confirm !== "DELETE") {
+    res.status(400).json({ error: 'Send {"confirm": "DELETE"} to delete your account.' });
+    return;
+  }
+  try {
+    await prisma.user.delete({ where: { id: req.userId } });
+    clearAuthCookie(res);
+    res.status(200).json({ success: true });
+  } catch (error) {
+    console.error("Error deleting account:", error);
     res.status(500).json({ error: "Internal server error" });
   }
 };

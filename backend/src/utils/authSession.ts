@@ -2,12 +2,18 @@ import { Response } from "express";
 import jwt, { SignOptions } from "jsonwebtoken";
 import { authConfig } from "../config/security";
 
-export const signAuthToken = (userId: string): string => {
+/**
+ * `tv` is the user's tokenVersion when the token was issued. Bumping the column revokes every
+ * token issued before (sign out everywhere, suspension). Tokens issued before this claim existed
+ * count as version 0.
+ */
+export const signAuthToken = (userId: string, tokenVersion: number): string => {
   const options: SignOptions = {
+    algorithm: "HS256",
     expiresIn: authConfig.jwtExpiresIn as SignOptions["expiresIn"],
   };
 
-  return jwt.sign({ userId }, authConfig.jwtSecret, options);
+  return jwt.sign({ userId, tv: tokenVersion }, authConfig.jwtSecret, options);
 };
 
 export const setAuthCookie = (res: Response, token: string): void => {
