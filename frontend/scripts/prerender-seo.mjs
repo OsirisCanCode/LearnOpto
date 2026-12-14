@@ -242,6 +242,10 @@ function generatePreRenderedHTML() {
     let rootHtml = readFileSync(templatePath, "utf-8");
     const jsonLd = `<script type="application/ld+json">${JSON.stringify(rootRoute.schema, null, 2)}</script>`;
     rootHtml = rootHtml.replace("</head>", `    ${jsonLd}\n  </head>`);
+    // The home page's canonical address. Other pages served from this shell set their own at runtime.
+    if (!rootHtml.includes('rel="canonical"')) {
+      rootHtml = rootHtml.replace("</head>", `    <link rel="canonical" href="${rootRoute.canonical}/">\n  </head>`);
+    }
     writeFileSync(templatePath, rootHtml, "utf-8");
     count++;
   }

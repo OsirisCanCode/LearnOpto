@@ -239,6 +239,9 @@ export default function Dashboard() {
       isSaved?: boolean;
       savedId?: string;
     }) => {
+      if (data.isSaved && data.savedId?.startsWith("pending:")) {
+        throw new Error("Still saving this one. Try again in a moment.");
+      }
       if (data.isSaved && data.savedId) {
         const res = await fetch(`${API_BASE_URL}/api/resources/save/${data.savedId}`, {
           method: "DELETE",
@@ -263,6 +266,34 @@ export default function Dashboard() {
         return res.json();
       }
     },
+    // Show the bookmark and the Saved count change at once; put them back if the request fails.
+    onMutate: async (variables) => {
+      await queryClient.cancelQueries({ queryKey: ["savedResources"] });
+      const previousSaved = queryClient.getQueryData<{ resources: SavedResource[] }>(["savedResources"]);
+      queryClient.setQueryData<{ resources: SavedResource[] }>(["savedResources"], (old) => {
+        const resources = old?.resources ?? [];
+        if (variables.isSaved) return { resources: resources.filter((r) => r.id !== variables.savedId) };
+        if (resources.some((r) => r.url === variables.url)) return { resources };
+        return {
+          resources: [
+            {
+              id: `pending:${variables.url}`,
+              title: variables.title,
+              description: variables.description,
+              url: variables.url,
+              source: variables.source,
+              type: variables.type,
+              createdAt: new Date().toISOString(),
+            },
+            ...resources,
+          ],
+        };
+      });
+      return { previousSaved };
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["savedResources"] });
+    },
     onSuccess: (_resData, variables) => {
       toast({
         title: variables.isSaved ? "Removed from Saved" : "Resource Saved",
@@ -270,11 +301,11 @@ export default function Dashboard() {
           ? "Resource removed from your saved library."
           : "Resource added to your saved library.",
       });
-      queryClient.invalidateQueries({ queryKey: ["savedResources"] });
       queryClient.invalidateQueries({ queryKey: ["userAnalytics"] });
       queryClient.invalidateQueries({ queryKey: recommendationsQueryKey });
     },
-    onError: (error) => {
+    onError: (error, _variables, context) => {
+      if (context?.previousSaved) queryClient.setQueryData(["savedResources"], context.previousSaved);
       toast({
         title: "Action failed",
         description: error.message,
@@ -454,15 +485,20 @@ export default function Dashboard() {
     });
   };
 
-  // Leaving the page doesn't cancel a delete the user didn't undo.
+  // Leaving the dashboard, reloading or closing the tab doesn't cancel a delete the user didn't undo.
   useEffect(() => {
     const pending = pendingDeletes.current;
-    return () => {
+    const flush = () => {
       pending.forEach((timer, id) => {
         window.clearTimeout(timer);
         fetch(`${API_BASE_URL}/api/search/history/${id}`, { method: "DELETE", credentials: "include", keepalive: true }).catch(() => undefined);
       });
       pending.clear();
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
     };
   }, []);
 

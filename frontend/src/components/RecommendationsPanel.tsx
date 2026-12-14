@@ -79,7 +79,7 @@ const TopicChip = ({
 
 export const RecommendationsPanel = ({ onSearchTopic, isSearching, savedMap, onToggleSave, onOpenResource }: RecommendationsPanelProps) => {
   const queryClient = useQueryClient();
-  const { data, isLoading, isError, isFetching } = useQuery({
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: recommendationsQueryKey,
     queryFn: () => fetchRecommendations(),
     staleTime: 5 * 60 * 1000,
@@ -99,7 +99,8 @@ export const RecommendationsPanel = ({ onSearchTopic, isSearching, savedMap, onT
     );
   }
 
-  if (isError || !data) return null;
+  // A failed refresh keeps the last suggestions on screen; hide only when there's nothing to show.
+  if (!data) return null;
 
   const hasPersonal = data.interests.length > 0;
   const hasAnything = hasPersonal || data.trending.length > 0;
