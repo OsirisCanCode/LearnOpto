@@ -99,8 +99,8 @@ const OverviewTab = ({ onOpenUser }: { onOpenUser: (id: string) => void }) => {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <DailyBarChart title="Searches per day" unit="searches" data={data.series.searches} />
-        <DailyBarChart title="Sign-ups per day" unit="sign-ups" data={data.series.signups} />
+        <DailyBarChart title="Searches per day" unit="searches" unitOne="search" data={data.series.searches} />
+        <DailyBarChart title="Sign-ups per day" unit="sign-ups" unitOne="sign-up" data={data.series.signups} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">

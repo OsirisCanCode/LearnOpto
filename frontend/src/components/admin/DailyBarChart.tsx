@@ -9,7 +9,19 @@ const dayLabel = (day: string) =>
  * rather than a dual axis). Bars use the brand colour; values are in the hover/focus tooltip and
  * in the table view, so nothing depends on hovering.
  */
-export const DailyBarChart = ({ title, unit, data }: { title: string; unit: string; data: DailyPoint[] }) => {
+export const DailyBarChart = ({
+  title,
+  unit,
+  unitOne,
+  data,
+}: {
+  title: string;
+  /** Plural unit ("searches"); `unitOne` is used for a count of exactly 1. */
+  unit: string;
+  unitOne: string;
+  data: DailyPoint[];
+}) => {
+  const unitFor = (count: number) => (count === 1 ? unitOne : unit);
   const [active, setActive] = useState<number | null>(null);
   const [showTable, setShowTable] = useState(false);
   const headingId = useId();
@@ -33,7 +45,7 @@ export const DailyBarChart = ({ title, unit, data }: { title: string; unit: stri
             {title}
           </h3>
           <p className="text-[11px] text-muted-foreground">
-            <span className="font-semibold text-foreground">{total.toLocaleString()}</span> {unit} in the last {data.length} days
+            <span className="font-semibold text-foreground">{total.toLocaleString()}</span> {unitFor(total)} in the last {data.length} days
           </p>
         </div>
         <button
@@ -69,7 +81,7 @@ export const DailyBarChart = ({ title, unit, data }: { title: string; unit: stri
             viewBox={`0 0 ${width} ${height}`}
             className="h-40 w-full"
             role="img"
-            aria-label={`${title}: ${total} ${unit} over ${data.length} days, peak ${max} on a single day.`}
+            aria-label={`${title}: ${total} ${unitFor(total)} over ${data.length} days, peak ${max} on a single day.`}
             onPointerLeave={() => setActive(null)}
           >
             {/* recessive baseline + mid gridline */}
@@ -125,7 +137,7 @@ export const DailyBarChart = ({ title, unit, data }: { title: string; unit: stri
               style={{ left: `${((active + 0.5) / data.length) * 100}%` }}
             >
               <span className="block font-semibold tabular-nums text-foreground">
-                {activePoint.count} {unit}
+                {activePoint.count} {unitFor(activePoint.count)}
               </span>
               <span className="block text-[11px] text-muted-foreground">{dayLabel(activePoint.day)}</span>
             </div>
