@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isReachableStatus, verifyResources, youtubeOEmbedUrl } from "../src/services/linkCheck.ts";
+import { extractHtmlTitle, isReachableStatus, isTitleRelevant, verifyResources, youtubeOEmbedUrl } from "../src/services/linkCheck.ts";
 
 const resource = (url: string, type = "article") => ({ title: "AI title", description: null, url, type: type as "article", popularity: null });
 
@@ -30,7 +30,8 @@ const fakeWeb = (routes: Record<string, [number, Record<string, string>?, unknow
   const fetchImpl = async (url: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? "GET"} ${url}`);
     const [status, headers = {}, body] = routes[url] ?? [404];
-    return new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
+    const payload = body === undefined ? null : typeof body === "string" ? body : JSON.stringify(body);
+    return new Response(status === 204 || (status >= 300 && status < 400) ? null : payload, { status, headers });
   };
   return { fetchImpl, calls };
 };
@@ -73,4 +74,51 @@ test("verifyResources refuses local and private addresses without fetching them"
   const kept = await verifyResources([resource("http://127.0.0.1/"), resource("http://localhost/"), resource("http://[::1]/")], { fetchImpl, checkDns: false });
   assert.equal(kept.length, 0);
   assert.equal(calls.length, 0);
+});
+
+test("isTitleRelevant drops pages that are clearly about something else (real cases from a live search)", () => {
+  const topic = "React hooks";
+  const drop = (title: string, claimed: string, url: string) => assert.equal(isTitleRelevant(title, topic, claimed, url), false, title);
+  const keep = (title: string | null, claimed: string, url: string, t = topic) => assert.equal(isTitleRelevant(title, t, claimed, url), true, String(title));
+
+  // Invented episode URLs that the site redirected to a real, unrelated episode.
+  drop("Hasty Treat - Old Browsers, Fallbacks and Polyfills - Part 3 - Syntax #87", "React Hooks with Dan Abramov", "https://syntax.fm/show/87/x");
+  drop("A Look Forward to 2019 - Syntax #106", "Deep Dive into React Hooks - Syntax #106", "https://syntax.fm/show/106/x");
+  drop("83: David Khourshid on XState, Statecharts, and the Future of Designer—Coder Collaboration | chantastic.fm (previously React Podcast)", "Deep Dive into React Hooks", "https://chantastic.fm/episodes/83");
+  // Sharing only the show name isn't a match.
+  drop("Jumping off the Edge into Chromium (JS Party #57)", "Hooked on React - JS Party #57", "https://changelog.com/jsparty/57");
+
+  keep("102: Eve and Alex on Learning React | chantastic.fm (previously React Podcast)", "Custom Hooks Best Practices", "https://chantastic.fm/episodes/102");
+  keep("Meta Front-End Developer Professional Certificate | Coursera", "Coursera Meta Front-End Developer Professional Certificate", "https://www.coursera.org/x");
+  keep("Front End Development Libraries Certification | freeCodeCamp.org", "Front End Development Libraries Certification", "https://www.freecodecamp.org/learn/x");
+  keep("Learn Custom Hooks In 10 Minutes", "Custom hooks", "https://www.youtube.com/watch?v=6ThXsUwLWvc");
+  // A site named after the topic, a bare site name, or too little to judge.
+  keep("Managing State – React", "Managing State", "https://react.dev/learn/managing-state");
+  keep("Get Started | Docker Docs", "Docker Getting Started Guide", "https://docs.docker.com/get-started/", "docker");
+  keep("Front End Happy Hour Podcast", "Hooked on a Feeling", "https://www.frontendhappyhour.com/episodes/x/");
+  keep("Udemy", "React - The Complete Guide", "https://www.udemy.com/course/x/");
+  keep("Learn useRef in 11 Minutes", "useRef explained", "https://www.youtube.com/watch?v=t2ypzz6gJm0");
+  keep(null, "Anything", "https://example.com");
+});
+
+test("extractHtmlTitle reads <title> or og:title and decodes entities", () => {
+  assert.equal(extractHtmlTitle("<html><head><title> React &amp; Hooks &#8211; Guide </title></head>"), "React & Hooks – Guide");
+  assert.equal(extractHtmlTitle('<head><meta property="og:title" content="Learn React | Codecademy"><title></title></head>'), "Learn React | Codecademy");
+  assert.equal(extractHtmlTitle("<p>no title</p>"), null);
+});
+
+test("verifyResources drops a link that redirects to an unrelated page", async () => {
+  const { fetchImpl } = fakeWeb({
+    "https://pod.example.com/show/87/react-hooks": [301, { location: "/show/87/old-browsers" }],
+    "https://pod.example.com/show/87/old-browsers": [200, { "content-type": "text/html" }, "<head><title>Old Browsers, Fallbacks and Polyfills - Pod #87</title></head><body>"],
+    "https://pod.example.com/show/106/react-hooks": [200, { "content-type": "text/html; charset=utf-8" }, "<head><title>React Hooks - Pod #106</title></head><body>"],
+  });
+  const kept = await verifyResources(
+    [
+      { ...resource("https://pod.example.com/show/87/react-hooks", "podcast"), title: "React Hooks with Dan" },
+      { ...resource("https://pod.example.com/show/106/react-hooks", "podcast"), title: "Deep dive into hooks" },
+    ],
+    { fetchImpl, checkDns: false, topic: "React hooks" }
+  );
+  assert.deepEqual(kept.map((r) => r.url), ["https://pod.example.com/show/106/react-hooks"]);
 });

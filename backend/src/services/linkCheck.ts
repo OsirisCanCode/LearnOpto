@@ -6,7 +6,12 @@
 // - YouTube video and playlist links go to YouTube's oEmbed endpoint. Unlike the watch page (which
 //   answers 200 even for videos that don't exist), it returns 404 for missing videos and playlists,
 //   and it gives the real title and channel, which replace whatever the model wrote.
-// - Every other link gets a HEAD request (GET if the server refuses HEAD), following up to 3 redirects.
+// - Every other link gets a GET request, following up to 3 redirects, and only the start of the page is
+//   read, up to its <title>.
+//
+// A link can exist and still be wrong: sites like syntax.fm redirect an invented episode URL to
+// whatever episode has that number. So the page's real title (or YouTube's) must share a word with
+// the topic, or two words with the title the model gave; otherwise the link is dropped.
 
 import dns from "dns/promises";
 import net from "net";
@@ -196,6 +201,8 @@ export const isReachableStatus = (status: number): boolean => (status >= 200 && 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 export type LinkCheckOptions = {
+  /** What the user searched for; used to drop pages whose real title is about something else. */
+  topic?: string;
   fetchImpl?: FetchLike;
   requestBudget?: number;
   /** Resolve hostnames and refuse private addresses. Defaults to on, except on Cloudflare Workers. */
@@ -232,6 +239,125 @@ const mapWithConcurrency = async <T, R>(items: readonly T[], limit: number, work
   return results;
 };
 
+// ---------------------------------------------------------------------------------------------
+// Relevance: does the page's real title match what we asked for?
+
+const IGNORED_WORDS = new Set(
+  (
+    "a an and are as at be by de del der die el en et for from how in into is it its la le of on or the to vs with your you " +
+    "what why when which who best top new free full complete official intro introduction beginner beginners basics guide " +
+    "tutorial tutorials course courses learn learning lesson lessons class part chapter episode episodes ep show podcast " +
+    "video videos playlist doc docs documentation reference article blog page home minute minutes hour hours explained"
+  ).split(" ")
+);
+
+/** Lower-case words worth comparing: no filler words, no bare numbers, simple plural folding. */
+export const significantWords = (text: string, exclude: ReadonlySet<string> = new Set()): Set<string> => {
+  const words = new Set<string>();
+  for (const raw of text.toLowerCase().split(/[^\p{L}\p{N}+#]+/u)) {
+    if (raw.length < 2 || /^\d+$/.test(raw) || IGNORED_WORDS.has(raw)) continue;
+    const word = raw.length > 3 && raw.endsWith("s") && !raw.endsWith("ss") ? raw.slice(0, -1) : raw;
+    if (!IGNORED_WORDS.has(word) && !exclude.has(word)) words.add(word);
+  }
+  return words;
+};
+
+/** Words in a URL's host name, e.g. "docs.docker.com" -> {docker}, "chantastic.fm" -> {chantastic}. */
+const hostWords = (url: string): Set<string> => {
+  try {
+    return significantWords(new URL(url).hostname.replace(/^www\./, "").replace(/\.[a-z]+$/, "").replace(/[.-]/g, " "));
+  } catch {
+    return new Set();
+  }
+};
+
+const countShared = (a: ReadonlySet<string>, b: ReadonlySet<string>): number => {
+  let shared = 0;
+  for (const word of a) if (b.has(word)) shared += 1;
+  return shared;
+};
+
+/**
+ * Whether a page's real title fits the search. Only pages that clearly say they are about something
+ * else are dropped: a title too short to judge, a bare site name, or a site named after the topic
+ * (react.dev for "React hooks") all pass.
+ *
+ * `url` is the address the page was finally served from, after redirects.
+ */
+export const isTitleRelevant = (pageTitle: string | null, topic: string, claimedTitle: string, url: string): boolean => {
+  if (!pageTitle) return true;
+  const topicWords = significantWords(topic);
+  const site = hostWords(url);
+  if (countShared(site, topicWords) > 0) return true;
+
+  // "Episode | chantastic.fm (previously React Podcast)": a trailing part that names the site
+  // describes the site, not this page.
+  let ownTitle = pageTitle;
+  const cut = pageTitle.lastIndexOf(" | ");
+  if (cut > 0 && countShared(significantWords(pageTitle.slice(cut + 3)), site) > 0) ownTitle = pageTitle.slice(0, cut);
+
+  const page = significantWords(ownTitle, site);
+  if (page.size < 2) return true;
+  // "Front End Happy Hour Podcast" on frontendhappyhour.com: the title is just the site's name.
+  const label = [...site].join("");
+  if (label && label.includes([...page].join(""))) return true;
+
+  if (countShared(page, topicWords) > 0) return true;
+  // Otherwise the page must match the title we were promised, and not only by a shared show name
+  // ("Hooked on React - JS Party #57" is not "Jumping off the Edge into Chromium (JS Party #57)").
+  const shared = countShared(page, significantWords(claimedTitle, site));
+  return shared >= 2 && shared * 2 >= page.size;
+};
+
+const decodeEntities = (text: string): string =>
+  text
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(Number.parseInt(code, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+
+/** The page title from the start of an HTML document (<title>, else og:title). */
+export const extractHtmlTitle = (html: string): string | null => {
+  const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  const og =
+    html.match(/<meta[^>]+property=["']og:title["'][^>]*content=["']([^"']*)["']/i)?.[1] ??
+    html.match(/<meta[^>]+content=["']([^"']*)["'][^>]*property=["']og:title["']/i)?.[1];
+  const value = (title && title.trim()) || og;
+  return value ? decodeEntities(value).replace(/\s+/g, " ").trim().slice(0, 300) || null : null;
+};
+
+const HTML_READ_LIMIT = 64 * 1024;
+
+/** Read the response body only until the title has been seen (or 64 KB), then stop the download. */
+const readPageTitle = async (response: Response): Promise<string | null> => {
+  const type = response.headers.get("content-type") ?? "";
+  if (type && !/html|xml/i.test(type)) {
+    await discardBody(response);
+    return null;
+  }
+  const reader = response.body?.getReader();
+  if (!reader) return null;
+  const decoder = new TextDecoder();
+  let html = "";
+  try {
+    while (html.length < HTML_READ_LIMIT) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      html += decoder.decode(value, { stream: true });
+      if (/<\/title>/i.test(html) && /<\/head>|<body/i.test(html)) break;
+    }
+  } catch {
+    // A timeout mid-body still leaves whatever arrived.
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  return extractHtmlTitle(html);
+};
+
 const cleanText = (value: unknown, max: number): string | null => {
   if (typeof value !== "string") return null;
   const text = value.replace(/\s+/g, " ").trim();
@@ -245,6 +371,10 @@ export const verifyResources = async (
   const fetchImpl: FetchLike = options.fetchImpl ?? ((input, init) => fetch(input, init));
   const budget = new RequestBudget(options.requestBudget ?? LINK_CHECK_LIMITS.requestBudget);
   const checkDns = options.checkDns ?? !isWorkersRuntime();
+  const topic = options.topic?.trim() ?? "";
+  // Without a topic there's nothing to judge relevance against.
+  const fits = (pageTitle: string | null, resource: GeneratedResource, finalUrl: string) =>
+    !topic || isTitleRelevant(pageTitle, topic, resource.title, finalUrl);
 
   const request = async (url: string, init: RequestInit): Promise<Response | null> => {
     if (!budget.take()) return null;
@@ -272,10 +402,13 @@ export const verifyResources = async (
       return null;
     }
     const info = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    const realTitle = cleanText(info?.title, 300);
+    // A real video ID for an unrelated video is a common model mistake.
+    if (!fits(realTitle, resource, resource.url)) return null;
     const thumbnail = cleanText(info?.thumbnail_url, 500);
     return {
       ...resource,
-      title: cleanText(info?.title, 300) ?? resource.title,
+      title: realTitle ?? resource.title,
       author: cleanText(info?.author_name, 200),
       thumbnail: thumbnail?.startsWith("https://") ? thumbnail : null,
     };
@@ -292,18 +425,13 @@ export const verifyResources = async (
     for (let hop = 0; hop <= LINK_CHECK_LIMITS.maxRedirects; hop++) {
       if (!(await isPublicHttpUrl(current, checkDns))) return null;
 
-      let response = await request(current.toString(), { method: "HEAD", redirect: "manual", headers: BROWSER_HEADERS });
-      if (response && (response.status === 405 || response.status === 501)) {
-        await discardBody(response);
-        response = await request(current.toString(), { method: "GET", redirect: "manual", headers: BROWSER_HEADERS });
-      }
+      const response = await request(current.toString(), { method: "GET", redirect: "manual", headers: BROWSER_HEADERS });
       if (!response) return null;
 
       const { status } = response;
-      const location = response.headers.get("location");
-      await discardBody(response);
-
       if (status >= 300 && status < 400) {
+        const location = response.headers.get("location");
+        await discardBody(response);
         if (!location) return null;
         try {
           current = new URL(location, current);
@@ -312,7 +440,16 @@ export const verifyResources = async (
         }
         continue;
       }
-      return isReachableStatus(status) ? { ...resource, author: null, thumbnail: null } : null;
+      if (!isReachableStatus(status)) {
+        await discardBody(response);
+        return null;
+      }
+      if (status === 429) {
+        await discardBody(response);
+        return { ...resource, author: null, thumbnail: null };
+      }
+      const pageTitle = await readPageTitle(response);
+      return fits(pageTitle, resource, current.toString()) ? { ...resource, author: null, thumbnail: null } : null;
     }
     return null;
   };
