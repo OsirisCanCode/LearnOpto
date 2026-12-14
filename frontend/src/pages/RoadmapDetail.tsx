@@ -2,7 +2,8 @@ import { motion } from "framer-motion";
 import { Sparkles, ArrowLeft, CheckCircle2, ArrowRight, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { navigateTo, navigateBack, reloadCurrentPage } from "@/lib/navigation";
+import { navigateTo, navigateBack } from "@/lib/navigation";
+import NotFound from "./NotFound";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildHowToSchema, buildBreadcrumbSchema } from "@/components/seo/schemaHelpers";
@@ -57,8 +58,14 @@ const ROADMAPS: Record<string, RoadmapData> = {
   },
 };
 
+// Unknown slugs get the 404 page instead of silently showing another roadmap's content.
 export default function RoadmapDetail({ slug = "frontend-development" }: { slug?: string }) {
-  const roadmap = ROADMAPS[slug.toLowerCase()] || ROADMAPS["frontend-development"];
+  const roadmap = ROADMAPS[slug.toLowerCase()];
+  if (!roadmap) return <NotFound />;
+  return <RoadmapDetailContent roadmap={roadmap} />;
+}
+
+function RoadmapDetailContent({ roadmap }: { roadmap: RoadmapData }) {
 
   const howToSchema = buildHowToSchema({
     name: roadmap.title,
@@ -84,11 +91,8 @@ export default function RoadmapDetail({ slug = "frontend-development" }: { slug?
       {/* Header */}
       <header className="w-full px-4 sm:px-6 py-4 flex items-center justify-between border-b border-border/40 bg-background/80 backdrop-blur-md sticky top-0 z-40">
         <a
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            reloadCurrentPage();
-          }}
+          href="/"
+          aria-label="LearnOpto home"
           className="flex items-center gap-2 hover:opacity-80 transition-opacity"
         >
           <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center shadow-sm">

@@ -7,12 +7,14 @@ import { ThemeProvider } from "@/hooks/use-theme";
 import { motion, AnimatePresence } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { AuthProvider } from "@/components/auth/AuthContext";
-import { ProtectedRoute, GuestRoute } from "@/components/auth/ProtectedRoute";
+import { ProtectedRoute, GuestRoute, AdminRoute } from "@/components/auth/ProtectedRoute";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 // Code-split page components for fast initial mobile paint
 const Index = lazy(() => import("./pages/Index"));
 const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Admin = lazy(() => import("./pages/Admin"));
 const AboutCreator = lazy(() => import("./pages/AboutCreator"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
@@ -32,7 +34,7 @@ const PageLoader = () => (
 );
 
 const normalizePath = (path: string) => {
-  let cleaned = path.replace(/\/+/g, "/");
+  const cleaned = path.replace(/\/+/g, "/");
   if (cleaned !== "/" && cleaned.endsWith("/")) {
     return cleaned.slice(0, -1);
   }
@@ -50,6 +52,13 @@ const renderPage = (path: string) => {
       <ProtectedRoute>
         <Dashboard />
       </ProtectedRoute>
+    );
+  }
+  if (normalized === "/admin") {
+    return (
+      <AdminRoute>
+        <Admin />
+      </AdminRoute>
     );
   }
   if (normalized === "/login" || normalized === "/signup") {
@@ -145,7 +154,9 @@ const AnimatedRoutes = () => {
         {/* Suspense sits inside the animated wrapper: if a lazy page suspends while the wrapper
             mounts, the wrapper still commits and runs its enter animation instead of staying at
             opacity 0. */}
-        <Suspense fallback={<PageLoader />}>{renderPage(path)}</Suspense>
+        <ErrorBoundary resetKey={normalizePath(path)}>
+          <Suspense fallback={<PageLoader />}>{renderPage(path)}</Suspense>
+        </ErrorBoundary>
       </motion.div>
     </AnimatePresence>
   );

@@ -1,62 +1,76 @@
-import { ReactNode, useEffect } from "react";
-import { useAuth } from "./AuthContext";
+import { ReactNode, lazy, useCallback, useEffect, useRef } from "react";
+import { homePathFor, useAuth } from "./AuthContext";
 import { navigateTo } from "@/lib/navigation";
 import { Loader2 } from "lucide-react";
+import { hasPendingSearch, rememberPendingSearch } from "@/lib/pendingSearch";
 
-interface ProtectedRouteProps {
-  children: ReactNode;
-}
+const NotFound = lazy(() => import("@/pages/NotFound"));
 
-export const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
-  const { isAuthenticated, isLoading } = useAuth();
+const SessionCheck = ({ label }: { label: string }) => (
+  <div className="min-h-[60dvh] flex flex-col items-center justify-center p-6 text-center">
+    <Loader2 className="w-8 h-8 text-primary animate-spin mb-2" />
+    <span className="text-xs font-medium text-muted-foreground">{label}</span>
+  </div>
+);
+
+const loginPath = (isSuspended: boolean) => (isSuspended ? "/login?error=AccountSuspended" : "/login");
+
+/**
+ * True while the browser is still on the page this guard was mounted for. A page that is animating
+ * out (e.g. after "Delete my account" navigates home) must not redirect the user to sign-in.
+ */
+const useStillOnOwnPage = () => {
+  const ownPath = useRef(window.location.pathname);
+  return useCallback(() => window.location.pathname === ownPath.current, []);
+};
+
+export const ProtectedRoute = ({ children }: { children: ReactNode }) => {
+  const { isAuthenticated, isLoading, isSuspended } = useAuth();
+  const stillOnOwnPage = useStillOnOwnPage();
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      navigateTo("/login", { replace: true });
+    if (!isLoading && !isAuthenticated && stillOnOwnPage()) {
+      // Keep a requested search (e.g. /dashboard?q=React from a topic page) across sign-in.
+      rememberPendingSearch(new URLSearchParams(window.location.search).get("q"));
+      navigateTo(loginPath(isSuspended), { replace: true });
     }
-  }, [isLoading, isAuthenticated]);
+  }, [isLoading, isAuthenticated, isSuspended, stillOnOwnPage]);
 
-  if (isLoading) {
-    return (
-      <div className="min-h-[60dvh] flex flex-col items-center justify-center p-6 text-center">
-        <Loader2 className="w-8 h-8 text-primary animate-spin mb-2" />
-        <span className="text-xs font-medium text-muted-foreground">Verifying security session...</span>
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return null;
-  }
-
+  if (isLoading) return <SessionCheck label="Verifying security session..." />;
+  if (!isAuthenticated) return null;
   return <>{children}</>;
 };
 
-interface GuestRouteProps {
-  children: ReactNode;
-}
+/**
+ * UI gate for /admin. It only decides what to render: every admin API call is authorised again on
+ * the server, so this can't be bypassed by editing client state. Signed-in non-admins see the
+ * normal 404 page, so the route doesn't advertise that it exists.
+ */
+export const AdminRoute = ({ children }: { children: ReactNode }) => {
+  const { user, isAuthenticated, isLoading, isSuspended } = useAuth();
+  const stillOnOwnPage = useStillOnOwnPage();
 
-export const GuestRoute = ({ children }: GuestRouteProps) => {
-  const { isAuthenticated, isLoading } = useAuth();
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated && stillOnOwnPage()) navigateTo(loginPath(isSuspended), { replace: true });
+  }, [isLoading, isAuthenticated, isSuspended, stillOnOwnPage]);
+
+  if (isLoading) return <SessionCheck label="Verifying security session..." />;
+  if (!isAuthenticated) return null;
+  if (!user?.isAdmin) return <NotFound />;
+  return <>{children}</>;
+};
+
+export const GuestRoute = ({ children }: { children: ReactNode }) => {
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      navigateTo("/dashboard", { replace: true });
+      // A search started before sign-in runs on the dashboard, even for admins.
+      navigateTo(hasPendingSearch() ? "/dashboard" : homePathFor(user), { replace: true });
     }
-  }, [isLoading, isAuthenticated]);
+  }, [isLoading, isAuthenticated, user]);
 
-  if (isLoading) {
-    return (
-      <div className="min-h-[60dvh] flex flex-col items-center justify-center p-6 text-center">
-        <Loader2 className="w-8 h-8 text-primary animate-spin mb-2" />
-        <span className="text-xs font-medium text-muted-foreground">Checking session...</span>
-      </div>
-    );
-  }
-
-  if (isAuthenticated) {
-    return null;
-  }
-
+  if (isLoading) return <SessionCheck label="Checking session..." />;
+  if (isAuthenticated) return null;
   return <>{children}</>;
 };

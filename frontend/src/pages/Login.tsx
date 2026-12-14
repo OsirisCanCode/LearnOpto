@@ -1,65 +1,51 @@
 import { useState, useEffect } from "react";
-import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, BookOpen, TrendingUp, ShieldCheck, AlertCircle, Loader2 } from "lucide-react";
+import { Sparkles, BookOpen, TrendingUp, AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { navigateTo, reloadCurrentPage } from "@/lib/navigation";
 import { SEOHead } from "@/components/seo/SEOHead";
-import { useAuth } from "@/components/auth/AuthContext";
 import { API_BASE_URL } from "@/lib/api";
 
-type AuthState = "IDLE" | "AUTHENTICATING" | "GRANTED" | "DENIED";
+type AuthState = "IDLE" | "AUTHENTICATING";
+
+// Error codes the API puts in /login?error=… after a failed or refused sign-in.
+const SIGN_IN_ERRORS: Record<string, string> = {
+  AccountSuspended: "This account has been suspended. If you think this is a mistake, contact the site owner.",
+  GoogleEmailNotVerified: "Your Google account's email isn't verified yet. Verify it with Google, then try again.",
+  GithubEmailNotVerified:
+    "Your GitHub account has no verified email. Add and verify one in GitHub's email settings, then try again.",
+  InvalidOAuthState: "That sign-in link expired or was opened in another browser. Please try again.",
+  OAuthNotConfigured: "This sign-in option isn't available right now. Please try the other one.",
+};
+const DEFAULT_SIGN_IN_ERROR = "Sign-in failed or was cancelled. Please try again.";
+
+const readSignInError = (): string | null => {
+  const code = new URLSearchParams(window.location.search).get("error");
+  if (!code) return null;
+  return SIGN_IN_ERRORS[code] ?? DEFAULT_SIGN_IN_ERROR;
+};
 
 const Login = () => {
   const [authState, setAuthState] = useState<AuthState>("IDLE");
-  const { toast } = useToast();
-  const { user, refetchUser } = useAuth();
+  const [signInError] = useState<string | null>(readSignInError);
 
-  // Check for success or error from backend OAuth redirect
+  // Drop ?error / ?success from the address bar once read. Where a signed-in user goes next is
+  // decided by GuestRoute (admins → /admin, everyone else → /dashboard).
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const success = params.get("success");
-    const error = params.get("error");
-
-    if (success) {
+    if (window.location.search) {
       window.history.replaceState({}, document.title, window.location.pathname);
-      refetchUser().then((fetchedUser) => {
-        setAuthState("GRANTED");
-        setTimeout(() => {
-          navigateTo("/dashboard", { replace: true });
-        }, 1200);
-      });
-    } else if (error) {
-      window.history.replaceState({}, document.title, window.location.pathname);
-      setAuthState("DENIED");
     }
-  }, [refetchUser]);
+  }, []);
 
+  // Coming back with the browser's Back button from Google/GitHub restores this page from the
+  // back-forward cache with the spinner still showing; reset it so the buttons work again.
   useEffect(() => {
-    if (user && authState === "IDLE") {
-      setAuthState("GRANTED");
-      setTimeout(() => {
-        navigateTo("/dashboard", { replace: true });
-      }, 1000);
-    }
-  }, [user, authState]);
-
-  // Handle DENIED redirect timeout
-  useEffect(() => {
-    if (authState === "DENIED") {
-      const timeout = setTimeout(() => {
-        toast({
-          variant: "destructive",
-          title: "Authentication Failed",
-          description: "Login failed or was cancelled. Please try again.",
-        });
-        setAuthState("IDLE");
-      }, 2000);
-
-      return () => clearTimeout(timeout);
-    }
-  }, [authState, toast]);
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setAuthState("IDLE");
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
 
   const handleGoogleLogin = () => {
     setAuthState("AUTHENTICATING");
@@ -91,11 +77,8 @@ const Login = () => {
       {/* Header */}
       <header className="w-full px-4 sm:px-6 py-4 flex items-center justify-between z-10 border-b border-border/40">
         <a
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            reloadCurrentPage();
-          }}
+          href="/"
+          aria-label="LearnOpto home"
           className="flex items-center gap-2 hover:opacity-80 transition-opacity"
         >
           <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
@@ -134,7 +117,7 @@ const Login = () => {
               </h1>
 
               <p className="text-sm sm:text-lg text-muted-foreground leading-relaxed max-w-md">
-                Join the next generation of learners using AI to curate perfect study paths.
+                Tell LearnOpto what you want to learn and get hand-picked videos, docs, podcasts and courses.
               </p>
             </div>
 
@@ -159,7 +142,7 @@ const Login = () => {
                 <div>
                   <h3 className="text-xs sm:text-sm font-bold text-foreground font-poppins">Personal Library</h3>
                   <p className="text-[11px] sm:text-xs text-muted-foreground leading-relaxed mt-0.5">
-                    Organize your materials, highlight key insights, and build a second brain.
+                    Save the best links with one click and come back to them from any device.
                   </p>
                 </div>
               </div>
@@ -171,7 +154,7 @@ const Login = () => {
                 <div>
                   <h3 className="text-xs sm:text-sm font-bold text-foreground font-poppins">Track Progress</h3>
                   <p className="text-[11px] sm:text-xs text-muted-foreground leading-relaxed mt-0.5">
-                    Visualize your learning journey and stay motivated with adaptive milestones.
+                    See your searches, saves and views, and get "learn next" topics based on what you study.
                   </p>
                 </div>
               </div>
@@ -202,6 +185,16 @@ const Login = () => {
                     <p className="text-xs sm:text-sm text-muted-foreground mb-8 leading-relaxed">
                       Build your personalized learning curriculum in seconds.
                     </p>
+
+                    {signInError && (
+                      <div
+                        role="alert"
+                        className="w-full -mt-4 mb-6 flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-left text-xs leading-relaxed text-destructive"
+                      >
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>{signInError}</span>
+                      </div>
+                    )}
 
                     {/* OAuth Action Buttons (Google & GitHub strictly) */}
                     <div className="w-full space-y-3.5 mb-6">
@@ -245,7 +238,9 @@ const Login = () => {
                     </div>
 
                     <p className="text-[11px] text-muted-foreground text-center leading-relaxed px-4">
-                      By signing in, you agree to our Terms of Service & Privacy Policy.
+                      By signing in, you agree to our{" "}
+                      <a href="/terms" className="underline underline-offset-2 hover:text-foreground">Terms of Service</a> &{" "}
+                      <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</a>.
                     </p>
                   </motion.div>
                 )}
@@ -266,36 +261,6 @@ const Login = () => {
                   </motion.div>
                 )}
 
-                {authState === "GRANTED" && (
-                  <motion.div
-                    key="granted"
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    onAnimationComplete={() => navigateTo("/dashboard")}
-                    className="flex flex-col items-center justify-center py-8 text-center"
-                  >
-                    <div className="w-14 h-14 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center mb-4">
-                      <ShieldCheck className="w-7 h-7 text-primary" />
-                    </div>
-                    <h3 className="text-lg font-semibold mb-1 font-poppins">Access Granted</h3>
-                    <p className="text-xs text-muted-foreground">Taking you to your dashboard...</p>
-                  </motion.div>
-                )}
-
-                {authState === "DENIED" && (
-                  <motion.div
-                    key="denied"
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="flex flex-col items-center justify-center py-8 text-center"
-                  >
-                    <div className="w-14 h-14 rounded-full bg-destructive/10 border border-destructive/20 flex items-center justify-center mb-4">
-                      <AlertCircle className="w-7 h-7 text-destructive" />
-                    </div>
-                    <h3 className="text-lg font-semibold mb-1 font-poppins">Authentication Failed</h3>
-                    <p className="text-xs text-muted-foreground">Returning to login...</p>
-                  </motion.div>
-                )}
               </AnimatePresence>
             </div>
           </motion.div>

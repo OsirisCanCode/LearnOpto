@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { Sparkles, Code2, Cpu, Rocket, ArrowLeft, Globe, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { navigateBack, reloadCurrentPage } from "@/lib/navigation";
+import { navigateBack } from "@/lib/navigation";
 
 import { SEOHead } from "@/components/seo/SEOHead";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -28,11 +28,8 @@ export default function AboutCreator() {
       {/* Top Header */}
       <header className="w-full px-6 py-4 flex items-center justify-between border-b border-border/40 bg-background/80 backdrop-blur-md sticky top-0 z-40">
         <a
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            reloadCurrentPage();
-          }}
+          href="/"
+          aria-label="LearnOpto home"
           className="flex items-center gap-2 hover:opacity-80 transition-opacity"
         >
           <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">

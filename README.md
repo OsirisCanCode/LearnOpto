@@ -176,6 +176,19 @@ npm run dev
 | `GET` | `/api/user/analytics` | Retrieve learning analytics metrics |
 | `POST` | `/api/user/preferences` | Update resource media format preferences |
 | `GET` | `/api/recommendations` | Personalised topic and resource recommendations |
+| `POST` | `/api/auth/logout-all` | Sign out of every device (revokes all sessions) |
+| `DELETE` | `/api/user/account` | Permanently delete your account (`{"confirm":"DELETE"}`) |
+| `GET` | `/api/admin/overview` | Admin: usage KPIs, 30-day charts, top topics |
+| `GET` | `/api/admin/users` | Admin: search, sort and page through users |
+| `GET` | `/api/admin/users/:id` | Admin: one user's details and recent activity |
+| `POST` | `/api/admin/users/:id/suspend` | Admin: suspend or reactivate (`{"suspend":true}`) |
+| `POST` | `/api/admin/users/:id/sign-out` | Admin: end all of a user's sessions |
+| `POST` | `/api/admin/users/:id/reset-quota` | Admin: reset today's search quota |
+| `DELETE` | `/api/admin/users/:id` | Admin: delete a user (`{"confirmEmail":"…"}`) |
+| `GET` | `/api/admin/audit-log` | Admin: log of every admin action |
+| `GET` | `/api/admin/system` | Admin: database and integration health |
+
+Admin routes answer `404` to anyone whose verified sign-in email isn't in the `ADMIN_EMAILS` secret.
 
 ---
 

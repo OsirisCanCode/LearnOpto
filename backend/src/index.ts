@@ -17,6 +17,7 @@ import searchRoutes from "./routes/searchRoutes";
 import resourceRoutes from "./routes/resourceRoutes";
 import userRoutes from "./routes/userRoutes";
 import recommendationRoutes from "./routes/recommendationRoutes";
+import adminRoutes from "./routes/adminRoutes";
 import { globalApiLimiter } from "./middleware/rateLimiters";
 import { appConfig } from "./config/security";
 import { prismaRequestScope } from "./lib/prisma";
@@ -49,6 +50,19 @@ app.use(
   })
 );
 
+// CSRF defence in depth (the SameSite=Lax cookie already blocks most cross-site writes): a
+// browser request that changes data must come from one of our own origins.
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+app.use("/api/", (req, res, next) => {
+  if (SAFE_METHODS.has(req.method)) return next();
+  const origin = req.headers.origin;
+  if (origin && !appConfig.allowedOrigins.includes(origin.replace(/\/+$/, ""))) {
+    res.status(403).json({ error: "Cross-site request blocked" });
+    return;
+  }
+  next();
+});
+
 app.use(express.json({ limit: appConfig.jsonBodyLimit, strict: true }));
 app.use(cookieParser());
 // After body parsing, so every route handler runs inside the per-request database scope.
@@ -59,9 +73,34 @@ app.use("/api/search", searchRoutes);
 app.use("/api/resources", resourceRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/recommendations", recommendationRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.use("/api/", (_req, res) => {
   res.status(404).json({ error: "Not found" });
+});
+
+// JSON errors for the API (body-parser failures would otherwise produce HTML error pages).
+app.use((error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+  const err = error as { type?: string; status?: number; statusCode?: number };
+  if (err?.type === "entity.parse.failed") {
+    res.status(400).json({ error: "Request body must be valid JSON" });
+    return;
+  }
+  if (err?.type === "entity.too.large") {
+    res.status(413).json({ error: "Request body is too large" });
+    return;
+  }
+  const status = err?.status ?? err?.statusCode;
+  if (typeof status === "number" && status >= 400 && status < 500) {
+    res.status(status).json({ error: "Bad request" });
+    return;
+  }
+  console.error("Unhandled API error:", error);
+  res.status(500).json({ error: "Internal server error" });
 });
 
 app.listen(PORT);

@@ -51,6 +51,7 @@ interface RecommendationsPanelProps {
   isSearching: boolean;
   savedMap: Map<string, string>;
   onToggleSave: NonNullable<ResourceCardProps["onToggleSave"]>;
+  onOpenResource?: () => void;
 }
 
 const TopicChip = ({
@@ -76,7 +77,7 @@ const TopicChip = ({
   </button>
 );
 
-export const RecommendationsPanel = ({ onSearchTopic, isSearching, savedMap, onToggleSave }: RecommendationsPanelProps) => {
+export const RecommendationsPanel = ({ onSearchTopic, isSearching, savedMap, onToggleSave, onOpenResource }: RecommendationsPanelProps) => {
   const queryClient = useQueryClient();
   const { data, isLoading, isError, isFetching } = useQuery({
     queryKey: recommendationsQueryKey,
@@ -168,6 +169,7 @@ export const RecommendationsPanel = ({ onSearchTopic, isSearching, savedMap, onT
                 isSaved={savedMap.has(resource.url)}
                 savedId={savedMap.get(resource.url)}
                 onToggleSave={onToggleSave}
+                onOpen={onOpenResource}
               />
             ))}
           </div>

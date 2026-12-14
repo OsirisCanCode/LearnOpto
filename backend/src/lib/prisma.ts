@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { NextFunction, Request, Response } from "express";
 import { PrismaNeon } from "@prisma/adapter-neon";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
 
 // Cloudflare Workers forbid reusing an I/O object (such as a database socket) across requests,
@@ -10,12 +11,28 @@ type ClientHolder = { client?: PrismaClient };
 
 const requestScope = new AsyncLocalStorage<ClientHolder>();
 
+const LOCAL_DATABASE_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+// Neon's driver talks to Neon over WebSockets and cannot reach a plain local Postgres, so
+// `wrangler dev` against a local database uses node-postgres instead. Production always uses Neon.
+const createAdapter = (connectionString: string) => {
+  let host = "";
+  try {
+    host = new URL(connectionString).hostname;
+  } catch {
+    // Not a URL: let the Neon adapter report the problem.
+  }
+  return LOCAL_DATABASE_HOSTS.has(host)
+    ? new PrismaPg({ connectionString })
+    : new PrismaNeon({ connectionString });
+};
+
 const createPrismaClient = (): PrismaClient => {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("DATABASE_URL is not configured");
   }
-  return new PrismaClient({ adapter: new PrismaNeon({ connectionString }) });
+  return new PrismaClient({ adapter: createAdapter(connectionString) });
 };
 
 const currentClient = (): PrismaClient => {

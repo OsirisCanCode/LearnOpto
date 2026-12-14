@@ -7,6 +7,7 @@ import { TemporaryStore } from "../utils/temporaryStore";
 import { sendLoginAlertEmail } from "../services/emailService";
 import { runInBackground } from "../lib/background";
 import { getClientIp } from "../middleware/rateLimiters";
+import type { AuthenticatedRequest } from "../middleware/authMiddleware";
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
@@ -80,29 +81,92 @@ export const logout = (_req: Request, res: Response): void => {
   res.status(200).json({ success: true, message: "Logged out successfully" });
 };
 
-export const me = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const userId = (req as any).userId;
-    if (!userId) {
-      res.status(401).json({ error: "Unauthorized" });
-      return;
-    }
+type OAuthProfile = {
+  provider: "google" | "github";
+  providerId: string;
+  email: string;
+  name: string | null;
+  image: string | null;
+};
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, email: true, name: true, image: true, role: true }
+/**
+ * Find the user for an OAuth sign-in: first by (provider, providerId), which survives email
+ * changes at the provider, then by email (links Google and GitHub for the same verified
+ * address), otherwise create a new user. Callers must only pass verified emails.
+ */
+const findOrCreateOAuthUser = async (profile: OAuthProfile) => {
+  const now = new Date();
+  const byProvider = await prisma.user.findUnique({
+    where: { provider_providerId: { provider: profile.provider, providerId: profile.providerId } },
+  });
+  const existing = byProvider ?? (await prisma.user.findUnique({ where: { email: profile.email } }));
+
+  if (!existing) {
+    return prisma.user.create({
+      data: {
+        email: profile.email,
+        name: profile.name,
+        image: profile.image,
+        provider: profile.provider,
+        providerId: profile.providerId,
+        lastLoginAt: now,
+      },
     });
-
-    if (!user) {
-      res.status(401).json({ error: "User not found" });
-      return;
-    }
-
-    res.status(200).json({ user });
-  } catch (error) {
-    console.error("Me endpoint error:", error);
-    res.status(500).json({ error: "Internal server error" });
   }
+
+  return prisma.user.update({
+    where: { id: existing.id },
+    data: {
+      provider: profile.provider,
+      providerId: profile.providerId,
+      name: existing.name || profile.name,
+      image: existing.image || profile.image,
+      lastLoginAt: now,
+    },
+  });
+};
+
+type SignedInUser = { id: string; email: string; name: string | null; tokenVersion: number; blockedAt: Date | null };
+
+/** Issues the session for a verified OAuth user, unless an admin has suspended the account. */
+const completeOAuthSignIn = (req: Request, res: Response, user: SignedInUser, returnUrl: string): void => {
+  if (user.blockedAt) {
+    clearAuthCookie(res);
+    redirectToLogin(res, "AccountSuspended", returnUrl);
+    return;
+  }
+
+  setAuthCookie(res, signAuthToken(user.id, user.tokenVersion));
+
+  runInBackground("login-email", sendLoginAlertEmail({
+    toEmail: user.email,
+    userName: user.name || undefined,
+    userAgent: req.headers["user-agent"],
+    ipAddress: getClientIp(req),
+  }));
+
+  // The login page refetches the session and sends admins to /admin, everyone else to /dashboard.
+  res.redirect(`${returnUrl}/login?success=true`);
+};
+
+export const me = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  // optionalAuth already validated the cookie against the database (and cleared a stale one).
+  res.setHeader("Cache-Control", "no-store");
+  if (!req.authUser) {
+    res.status(200).json(req.sessionSuspended ? { user: null, suspended: true } : { user: null });
+    return;
+  }
+  res.status(200).json({ user: req.authUser });
+};
+
+/** Revokes every session of the signed-in user (all devices), including this one. */
+export const logoutEverywhere = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  await prisma.user.update({
+    where: { id: req.userId },
+    data: { tokenVersion: { increment: 1 } },
+  });
+  clearAuthCookie(res);
+  res.status(200).json({ success: true });
 };
 
 export const googleLoginRedirect = async (req: Request, res: Response): Promise<void> => {
@@ -183,50 +247,21 @@ export const googleCallback = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    const email = profileData.email;
-    const googleId = profileData.id;
-    const name = profileData.name || null;
-    const image = profileData.picture || null;
-
-    let user = await prisma.user.findUnique({ where: { email } });
-
-    if (!user) {
-      user = await prisma.user.create({
-        data: {
-          email,
-          name,
-          image,
-          provider: "google",
-          providerId: googleId,
-          lastLoginAt: new Date()
-        },
-      });
-    } else {
-      user = await prisma.user.update({
-        where: { email },
-        data: { 
-          providerId: googleId, 
-          provider: "google",
-          name: user.name || name, // Update name if missing
-          image: user.image || image, // Update image if missing
-          lastLoginAt: new Date()
-        }
-      });
+    // Only accept addresses Google has verified; accounts are linked by email.
+    if (profileData.verified_email !== true) {
+      redirectToLogin(res, "GoogleEmailNotVerified", returnUrl);
+      return;
     }
 
-    const token = signAuthToken(user.id);
-    setAuthCookie(res, token);
+    const user = await findOrCreateOAuthUser({
+      provider: "google",
+      providerId: String(profileData.id),
+      email: String(profileData.email),
+      name: profileData.name || null,
+      image: profileData.picture || null,
+    });
 
-    // Asynchronously send Google login notification email
-    runInBackground("login-email", sendLoginAlertEmail({
-      toEmail: user.email,
-      userName: user.name || undefined,
-      userAgent: req.headers["user-agent"],
-      ipAddress: getClientIp(req),
-    }));
-
-    // Redirect to login with success flag (so frontend triggers the Granted animation)
-    res.redirect(`${returnUrl}/login?success=true`);
+    completeOAuthSignIn(req, res, user, returnUrl);
   } catch (error) {
     console.error("Google Callback Error:", error);
     redirectToLogin(res, "InternalServerError", returnUrl);
@@ -312,67 +347,42 @@ export const githubCallback = async (req: Request, res: Response): Promise<void>
     });
     const userData = (await userRes.json()) as any;
 
-    let email = userData.email;
-    if (!email) {
-      const emailsRes = await fetch("https://api.github.com/user/emails", {
-        headers: {
-          Authorization: `Bearer ${tokenData.access_token}`,
-          "User-Agent": "LearnOpto",
-        },
-      });
-      const emailsData = await emailsRes.json();
-      if (Array.isArray(emailsData)) {
-        const primary = emailsData.find((e: any) => e.primary && e.verified) || emailsData[0];
-        if (primary) email = primary.email;
-      }
-    }
-
-    if (!email) {
-      redirectToLogin(res, "GithubEmailNotFound", returnUrl);
+    if (!userRes.ok || !userData?.id) {
+      redirectToLogin(res, "GithubProfileFetchFailed", returnUrl);
       return;
     }
 
-    const githubId = String(userData.id);
-    const name = userData.name || userData.login;
-    const image = userData.avatar_url || null;
+    // Use only a *verified* address from /user/emails (primary first). The profile's public
+    // email and unverified addresses are never trusted, because accounts are linked by email.
+    const emailsRes = await fetch("https://api.github.com/user/emails", {
+      headers: {
+        Authorization: `Bearer ${tokenData.access_token}`,
+        "User-Agent": "LearnOpto",
+        Accept: "application/vnd.github+json",
+      },
+    });
+    const emailsData = emailsRes.ok ? ((await emailsRes.json()) as unknown) : [];
+    const verified = Array.isArray(emailsData)
+      ? (emailsData as { email?: string; primary?: boolean; verified?: boolean }[]).filter(
+          (entry) => entry.verified === true && typeof entry.email === "string"
+        )
+      : [];
+    const chosen = verified.find((entry) => entry.primary) ?? verified[0];
 
-    let user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      user = await prisma.user.create({
-        data: {
-          email,
-          name,
-          image,
-          provider: "github",
-          providerId: githubId,
-          lastLoginAt: new Date(),
-        },
-      });
-    } else {
-      user = await prisma.user.update({
-        where: { email },
-        data: {
-          provider: "github",
-          providerId: githubId,
-          name: user.name || name,
-          image: user.image || image,
-          lastLoginAt: new Date(),
-        },
-      });
+    if (!chosen?.email) {
+      redirectToLogin(res, "GithubEmailNotVerified", returnUrl);
+      return;
     }
 
-    const token = signAuthToken(user.id);
-    setAuthCookie(res, token);
+    const user = await findOrCreateOAuthUser({
+      provider: "github",
+      providerId: String(userData.id),
+      email: chosen.email,
+      name: userData.name || userData.login || null,
+      image: userData.avatar_url || null,
+    });
 
-    // Asynchronously send GitHub login notification email
-    runInBackground("login-email", sendLoginAlertEmail({
-      toEmail: user.email,
-      userName: user.name || undefined,
-      userAgent: req.headers["user-agent"],
-      ipAddress: getClientIp(req),
-    }));
-
-    res.redirect(`${returnUrl}/login?success=true`);
+    completeOAuthSignIn(req, res, user, returnUrl);
   } catch (error) {
     console.error("Github Callback Error:", error);
     redirectToLogin(res, "InternalServerError", returnUrl);
