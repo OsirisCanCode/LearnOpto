@@ -118,17 +118,35 @@ const loadKnownPages = async (env: AssetEnv, origin: string): Promise<Set<string
   return knownPages;
 };
 
+const appShell = async (url: URL, request: Request, env: AssetEnv): Promise<Response> =>
+  env.ASSETS.fetch(new Request(`${url.origin}/`, { headers: request.headers }));
+
 /**
- * Pages are static assets; this only decides the status. A path that isn't a real page still gets the app
- * (which shows "Page not found") but with HTTP 404, so search engines don't index it as a page.
+ * Pages are static assets; this only decides the status. A real page without its own pre-rendered file
+ * (the signed-in pages) gets the app shell. A path that isn't a real page still gets the app (which shows
+ * "Page not found") but with HTTP 404, so search engines don't index it as a page.
  */
 const servePage = async (request: Request, env: AssetEnv): Promise<Response> => {
   const url = new URL(request.url);
+  // One address per page: /dashboard/ and //faq redirect to /dashboard and /faq.
   const path = url.pathname.replace(/\/+/g, "/").replace(/(.)\/$/, "$1");
-  const pages = await loadKnownPages(env, url.origin);
-  if (pages.size === 0 || pages.has(path)) return env.ASSETS.fetch(request);
+  if (path !== url.pathname) {
+    return Response.redirect(`${url.origin}${path}${url.search}`, 301);
+  }
 
-  const shell = await env.ASSETS.fetch(new Request(`${url.origin}/`, { headers: request.headers }));
+  const pages = await loadKnownPages(env, url.origin);
+  if (pages.size === 0 || pages.has(path)) {
+    const page = await env.ASSETS.fetch(request);
+    if (page.status !== 404) return page;
+    const shell = await appShell(url, request, env);
+    const headers = new Headers(shell.headers);
+    headers.set("Cache-Control", "no-cache");
+    // Only the signed-in pages (/dashboard, /settings, /admin, /signup) have no pre-rendered file.
+    headers.set("X-Robots-Tag", "noindex, nofollow");
+    return new Response(request.method === "HEAD" ? null : shell.body, { status: 200, headers });
+  }
+
+  const shell = await appShell(url, request, env);
   const headers = new Headers(shell.headers);
   headers.set("Cache-Control", "no-store");
   headers.set("X-Robots-Tag", "noindex");

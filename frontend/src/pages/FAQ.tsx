@@ -107,7 +107,7 @@ export default function FAQ() {
         >
           {/* Breadcrumbs */}
           <nav aria-label="Breadcrumb" className="text-xs text-muted-foreground flex items-center gap-2">
-            <a href="/" className="hover:text-foreground transition-colors">Home</a>
+            <a href="/" className="inline-flex min-h-[32px] items-center rounded-sm px-1 -mx-1 hover:text-foreground transition-colors">Home</a>
             <span>/</span>
             <span className="text-foreground font-medium">FAQ</span>
           </nav>

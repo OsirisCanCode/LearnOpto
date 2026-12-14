@@ -5,11 +5,14 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
 
-  // The React app (frontend/dist) is served as static assets; only /api and /health run the Worker.
+  // The React app (frontend/dist) is served as static assets. The Worker runs first for /api, /health
+  // and page paths (to set the right status); files with an extension go straight to the assets.
   "assets": {
     "directory": "../frontend/dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
+    // Missing files (an old /assets/ chunk after a deploy, /favicon.ico...) get a real 404. App pages
+    // without a pre-rendered file (/dashboard, /settings...) get the app shell from the Worker below.
+    "not_found_handling": "none",
     // Pre-rendered pages live at dist/<page>/index.html. Serve them at /<page> (their canonical
     // and sitemap URL) instead of redirecting to /<page>/.
     "html_handling": "drop-trailing-slash",
@@ -24,6 +27,11 @@
   ],
 
   "observability": { "enabled": true },
+
+  // Run the Worker near the database (Neon, US East) instead of near the visitor: a signed-in request
+  // makes several database round trips, which cost ~250 ms each from Asia. Static files are still
+  // served from the visitor's nearest location.
+  "placement": { "mode": "smart" },
 
   // Non-secret configuration. Secrets (JWT_SECRET, DATABASE_URL, GEMINI_API_KEYS, OAuth client
   // secrets, RESEND_API_KEY) are set with `wrangler secret put` or in the dashboard.
