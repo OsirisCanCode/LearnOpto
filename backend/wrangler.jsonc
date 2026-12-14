@@ -28,10 +28,11 @@
 
   "observability": { "enabled": true },
 
-  // Run the Worker near the database (Neon, US East) instead of near the visitor: a signed-in request
-  // makes several database round trips, which cost ~250 ms each from Asia. Static files are still
-  // served from the visitor's nearest location.
-  "placement": { "mode": "smart" },
+  // Run the Worker next to the database (Neon, AWS us-east-2) instead of near the visitor: a signed-in
+  // request makes several database round trips, which cost ~250 ms each from Asia. Static files are
+  // still served from the visitor's nearest location. (Smart Placement never moved this low-traffic
+  // Worker, so the region is set explicitly.)
+  "placement": { "mode": "targeted", "region": "aws:us-east-2" },
 
   // Non-secret configuration. Secrets (JWT_SECRET, DATABASE_URL, GEMINI_API_KEYS, OAuth client
   // secrets, RESEND_API_KEY) are set with `wrangler secret put` or in the dashboard.

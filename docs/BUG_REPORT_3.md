@@ -153,11 +153,13 @@ On the topic, roadmap and FAQ pages, the breadcrumb's "Home" link is 34×16px at
 
 ## Fix status
 
-Branch `fix-bug-report-3`. Bug 2 is waiting for the real portfolio address.
+Branch `fix-bug-report-3`, deployed to learnopto.site. Bug 2 is waiting for the real portfolio address.
+
+Also confirmed while testing: a fresh Google sign-in sent the "New Sign-In" alert email, and Resend shows it **Delivered** (bug 2 of report #2).
 
 | # | Fix | Checked |
 |---|---|---|
-| 1 | Smart Placement turned on (`wrangler.jsonc`), so the Worker runs near the database | Needs the live deploy to measure |
+| 1 | The Worker is pinned to the database's region (`"placement": { "mode": "targeted", "region": "aws:us-east-2" }`). Smart Placement was tried first, but never moved this low-traffic Worker (`cf-placement: local-SIN`) | Live (`cf-placement: remote-ORD`), signed in, from India: history 1.7 s → 0.6 s, analytics 2.0 s → 0.6 s, profile 1.9 s → 0.5 s, saved 1.3 s → 0.55 s, admin overview 2.8 s → 0.6 s. Trade-off: signed-out page HTML 0.25 s → 0.55 s; static files are unchanged (0.3 s) |
 | 2 | Waiting for the portfolio address | — |
 | 3 | Missing files now get a real 404 (`not_found_handling: none`; the Worker serves the app for signed-in pages). The app reloads once when a page's code is gone after a deploy (`vite:preloadError`, at most once a minute) | Local: `/assets/Dashboard-OLD.js`, `/llms.txt` → 404; real pages 200; hiding a page file triggered one reload, then the error page, with no loop |
 | 4 | Pending deletes are also sent on `pagehide` | Local: delete, then reload after 0.5 s → row gone from the database |
