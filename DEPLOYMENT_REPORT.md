@@ -40,7 +40,7 @@ The code compiles. The problems are in how the app is committed, configured and 
 3. **Render env:** `GOOGLE_REDIRECT_URI=https://www.learnopto.site/api/auth/google/callback`, `GITHUB_REDIRECT_URI=https://www.learnopto.site/api/auth/github/callback`, `FRONTEND_URL=https://www.learnopto.site`, `ALLOWED_ORIGINS=https://www.learnopto.site,https://learnopto.site`, `TRUST_PROXY_HOPS=2` (Netlify + Render; set this only after the proxy is live), and `AUTH_COOKIE_SAME_SITE=lax` (safe now that the cookie is first-party; this also blocks cross-site form CSRF).
 4. **Google Cloud Console / GitHub OAuth app:** add the two new `www.learnopto.site/api/.../callback` URLs.
 5. **Migrations:** run `npx prisma migrate status` against Neon. It couldn't connect from this machine (P1001), so production status is unknown. If the tables already exist but `_prisma_migrations` doesn't list them, mark each as applied with `npx prisma migrate resolve --applied <folder_name>` **before** using `npm run migrate:deploy`. I deliberately did **not** add migrate to the build command: on a database that isn't baselined it would fail every deploy.
-6. The old `database/` folder (duplicate migrations, schema and `dev.db`) is still there; I didn't delete it. Remove it once you're happy that `backend/prisma/` is the single source.
+6. ~~The old `database/` folder (duplicate migrations, schema and `dev.db`) is still there.~~ Removed on 2026-12-14; `backend/prisma/` is the single source.
 7. DNS (finding #2) still needs fixing at GoDaddy.
 
 ---
