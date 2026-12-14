@@ -264,6 +264,17 @@ export const significantWords = (text: string, exclude: ReadonlySet<string> = ne
   return words;
 };
 
+const SOFT_404_TITLE = /\b(404|not found|page (?:does ?n[o']t|doesn't) exist|no longer available|page unavailable)\b/i;
+
+/** Lower-cased path without a trailing slash, or null for a bad URL. */
+const pathOf = (url: string): string | null => {
+  try {
+    return new URL(url).pathname.toLowerCase().replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+};
+
 /** Words in a URL's host name, e.g. "docs.docker.com" -> {docker}, "chantastic.fm" -> {chantastic}. */
 const hostWords = (url: string): Set<string> => {
   try {
@@ -284,13 +295,29 @@ const countShared = (a: ReadonlySet<string>, b: ReadonlySet<string>): number => 
  * else are dropped: a title too short to judge, a bare site name, or a site named after the topic
  * (react.dev for "React hooks") all pass.
  *
- * `url` is the address the page was finally served from, after redirects.
+ * `url` is the address the page was finally served from, after redirects; `requestedUrl` the one the
+ * model gave.
  */
-export const isTitleRelevant = (pageTitle: string | null, topic: string, claimedTitle: string, url: string): boolean => {
+export const isTitleRelevant = (
+  pageTitle: string | null,
+  topic: string,
+  claimedTitle: string,
+  url: string,
+  requestedUrl: string = url
+): boolean => {
   if (!pageTitle) return true;
+  // A "soft 404": the site answers 200 but says the page isn't there.
+  if (SOFT_404_TITLE.test(pageTitle)) return false;
   const topicWords = significantWords(topic);
   const site = hostWords(url);
   if (countShared(site, topicWords) > 0) return true;
+  // Served at the very path the model gave (at most the host changed), and that path names the topic:
+  // it's the page that was meant, even if the site gives it a generic title ("Online Courses | Udemy").
+  const path = pathOf(url);
+  if (path && path === pathOf(requestedUrl)) {
+    const pathWords = significantWords(path.replace(/[/_.-]/g, " "));
+    if (countShared(pathWords, topicWords) > 0) return true;
+  }
 
   // "Episode | chantastic.fm (previously React Podcast)": a trailing part that names the site
   // describes the site, not this page.
@@ -376,7 +403,7 @@ export const verifyResources = async (
   const topic = options.topic?.trim() ?? "";
   // Without a topic there's nothing to judge relevance against.
   const fits = (pageTitle: string | null, resource: GeneratedResource, finalUrl: string) =>
-    !topic || isTitleRelevant(pageTitle, topic, resource.title, finalUrl);
+    !topic || isTitleRelevant(pageTitle, topic, resource.title, finalUrl, resource.url);
 
   const drop = (resource: GeneratedResource, reason: string): null => {
     options.onDrop?.(resource.url, reason);

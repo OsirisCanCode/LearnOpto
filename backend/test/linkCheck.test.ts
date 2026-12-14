@@ -101,6 +101,25 @@ test("isTitleRelevant drops pages that are clearly about something else (real ca
   keep(null, "Anything", "https://example.com");
 });
 
+test("isTitleRelevant trusts the exact path the model gave when it names the topic, but never a 'not found' page", () => {
+  const k8s = "Kubernetes";
+  // Real cases from a live search: a generic title, and a site that moved to a new domain.
+  const udemy = "https://www.udemy.com/course/certified-kubernetes-administrator-course/";
+  assert.equal(isTitleRelevant("Online Courses - Learn Anything, On Your Schedule | Udemy", k8s, "CKA with Practice Tests", udemy, udemy), true);
+  assert.equal(
+    isTitleRelevant("Deploy & Scale Containerized Applications | Master.dev", k8s, "Kubernetes Fundamentals", "https://master.dev/courses/kubernetes/", "https://frontendmasters.com/courses/kubernetes/"),
+    true
+  );
+  // Redirected to a different path: judged by the title as usual.
+  assert.equal(
+    isTitleRelevant("A Look Forward to 2019 - Syntax #106", "React hooks", "Deep Dive into React Hooks", "https://syntax.fm/show/106/a-look-forward-to-2019", "https://syntax.fm/show/106/react-hooks"),
+    false
+  );
+  // Soft 404s are dropped even on a site named after the topic.
+  assert.equal(isTitleRelevant("Page Not Found | Docker Docs", "docker", "Docker volumes", "https://docs.docker.com/x/", "https://docs.docker.com/x/"), false);
+  assert.equal(isTitleRelevant("404 - Kubernetes course", k8s, "Kubernetes course", "https://example.com/kubernetes"), false);
+});
+
 test("extractHtmlTitle reads <title> or og:title and decodes entities", () => {
   assert.equal(extractHtmlTitle("<html><head><title> React &amp; Hooks &#8211; Guide </title></head>"), "React & Hooks – Guide");
   assert.equal(extractHtmlTitle('<head><meta property="og:title" content="Learn React | Codecademy"><title></title></head>'), "Learn React | Codecademy");
