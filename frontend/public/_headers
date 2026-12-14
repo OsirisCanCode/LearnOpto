@@ -1,0 +1,18 @@
+# Response headers for the static site (Workers static assets). The API sets its own headers
+# with Helmet; these cover the HTML pages and files that never reach the Worker.
+#
+# The script hash allows the small inline shim in index.html. If that script changes, rebuild and
+# update the hash (the build prints a CSP violation in the browser console otherwise).
+
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-WRRsHHxqHnvof2OLZ4XsWhiw3vJ4FVnre500Fe1RLWg=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://cloudflareinsights.com; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+
+# Vite fingerprints these filenames, so they can be cached for a year.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

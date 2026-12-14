@@ -3,6 +3,7 @@ import { Sparkles, ArrowLeft, Search, BookmarkCheck, BarChart3, ShieldCheck, Che
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { navigateTo, navigateBack, reloadCurrentPage } from "@/lib/navigation";
+import NotFound from "./NotFound";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildSoftwareApplicationSchema, buildBreadcrumbSchema } from "@/components/seo/schemaHelpers";
@@ -53,8 +54,14 @@ const FEATURES: Record<string, FeatureInfo> = {
   },
 };
 
+// Unknown slugs get the 404 page instead of silently showing another feature's content.
 export default function FeatureDetail({ slug = "ai-search" }: { slug?: string }) {
-  const feature = FEATURES[slug.toLowerCase()] || FEATURES["ai-search"];
+  const feature = FEATURES[slug.toLowerCase()];
+  if (!feature) return <NotFound />;
+  return <FeatureDetailContent feature={feature} slug={slug.toLowerCase()} />;
+}
+
+function FeatureDetailContent({ feature, slug }: { feature: FeatureInfo; slug: string }) {
 
   const softwareSchema = buildSoftwareApplicationSchema();
   const breadcrumbSchema = buildBreadcrumbSchema([

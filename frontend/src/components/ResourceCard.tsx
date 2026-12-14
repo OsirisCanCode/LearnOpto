@@ -23,6 +23,8 @@ export interface ResourceCardProps {
     isSaved?: boolean;
     savedId?: string;
   }) => void;
+  /** Called after the resource link is opened (used to refresh the Viewed count). */
+  onOpen?: () => void;
 }
 
 const typeColors: Record<string, string> = {
@@ -59,6 +61,7 @@ export const ResourceCard = ({
   isSaved = false,
   savedId,
   onToggleSave,
+  onOpen,
 }: ResourceCardProps) => {
   const handleOpenLink = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -75,6 +78,7 @@ export const ResourceCard = ({
     });
 
     window.open(url, "_blank", "noopener,noreferrer");
+    onOpen?.();
   };
 
   return (

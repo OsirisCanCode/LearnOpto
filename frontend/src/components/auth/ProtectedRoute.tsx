@@ -2,6 +2,7 @@ import { ReactNode, useEffect } from "react";
 import { useAuth } from "./AuthContext";
 import { navigateTo } from "@/lib/navigation";
 import { Loader2 } from "lucide-react";
+import { rememberPendingSearch } from "@/lib/pendingSearch";
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -12,6 +13,8 @@ export const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
+      // Keep a requested search (e.g. /dashboard?q=React from a topic page) across sign-in.
+      rememberPendingSearch(new URLSearchParams(window.location.search).get("q"));
       navigateTo("/login", { replace: true });
     }
   }, [isLoading, isAuthenticated]);

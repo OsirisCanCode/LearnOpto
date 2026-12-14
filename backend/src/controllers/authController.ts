@@ -80,11 +80,56 @@ export const logout = (_req: Request, res: Response): void => {
   res.status(200).json({ success: true, message: "Logged out successfully" });
 };
 
+type OAuthProfile = {
+  provider: "google" | "github";
+  providerId: string;
+  email: string;
+  name: string | null;
+  image: string | null;
+};
+
+/**
+ * Find the user for an OAuth sign-in: first by (provider, providerId), which survives email
+ * changes at the provider, then by email (links Google and GitHub for the same verified
+ * address), otherwise create a new user. Callers must only pass verified emails.
+ */
+const findOrCreateOAuthUser = async (profile: OAuthProfile) => {
+  const now = new Date();
+  const byProvider = await prisma.user.findUnique({
+    where: { provider_providerId: { provider: profile.provider, providerId: profile.providerId } },
+  });
+  const existing = byProvider ?? (await prisma.user.findUnique({ where: { email: profile.email } }));
+
+  if (!existing) {
+    return prisma.user.create({
+      data: {
+        email: profile.email,
+        name: profile.name,
+        image: profile.image,
+        provider: profile.provider,
+        providerId: profile.providerId,
+        lastLoginAt: now,
+      },
+    });
+  }
+
+  return prisma.user.update({
+    where: { id: existing.id },
+    data: {
+      provider: profile.provider,
+      providerId: profile.providerId,
+      name: existing.name || profile.name,
+      image: existing.image || profile.image,
+      lastLoginAt: now,
+    },
+  });
+};
+
 export const me = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).userId;
+    const userId = (req as Request & { userId?: string }).userId;
     if (!userId) {
-      res.status(401).json({ error: "Unauthorized" });
+      res.status(200).json({ user: null });
       return;
     }
 
@@ -94,7 +139,9 @@ export const me = async (req: Request, res: Response): Promise<void> => {
     });
 
     if (!user) {
-      res.status(401).json({ error: "User not found" });
+      // Valid token for a deleted account: treat as signed out and clear the stale cookie.
+      clearAuthCookie(res);
+      res.status(200).json({ user: null });
       return;
     }
 
@@ -183,36 +230,19 @@ export const googleCallback = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    const email = profileData.email;
-    const googleId = profileData.id;
-    const name = profileData.name || null;
-    const image = profileData.picture || null;
-
-    let user = await prisma.user.findUnique({ where: { email } });
-
-    if (!user) {
-      user = await prisma.user.create({
-        data: {
-          email,
-          name,
-          image,
-          provider: "google",
-          providerId: googleId,
-          lastLoginAt: new Date()
-        },
-      });
-    } else {
-      user = await prisma.user.update({
-        where: { email },
-        data: { 
-          providerId: googleId, 
-          provider: "google",
-          name: user.name || name, // Update name if missing
-          image: user.image || image, // Update image if missing
-          lastLoginAt: new Date()
-        }
-      });
+    // Only accept addresses Google has verified; accounts are linked by email.
+    if (profileData.verified_email !== true) {
+      redirectToLogin(res, "GoogleEmailNotVerified", returnUrl);
+      return;
     }
+
+    const user = await findOrCreateOAuthUser({
+      provider: "google",
+      providerId: String(profileData.id),
+      email: String(profileData.email),
+      name: profileData.name || null,
+      image: profileData.picture || null,
+    });
 
     const token = signAuthToken(user.id);
     setAuthCookie(res, token);
@@ -312,54 +342,40 @@ export const githubCallback = async (req: Request, res: Response): Promise<void>
     });
     const userData = (await userRes.json()) as any;
 
-    let email = userData.email;
-    if (!email) {
-      const emailsRes = await fetch("https://api.github.com/user/emails", {
-        headers: {
-          Authorization: `Bearer ${tokenData.access_token}`,
-          "User-Agent": "LearnOpto",
-        },
-      });
-      const emailsData = await emailsRes.json();
-      if (Array.isArray(emailsData)) {
-        const primary = emailsData.find((e: any) => e.primary && e.verified) || emailsData[0];
-        if (primary) email = primary.email;
-      }
-    }
-
-    if (!email) {
-      redirectToLogin(res, "GithubEmailNotFound", returnUrl);
+    if (!userRes.ok || !userData?.id) {
+      redirectToLogin(res, "GithubProfileFetchFailed", returnUrl);
       return;
     }
 
-    const githubId = String(userData.id);
-    const name = userData.name || userData.login;
-    const image = userData.avatar_url || null;
+    // Use only a *verified* address from /user/emails (primary first). The profile's public
+    // email and unverified addresses are never trusted, because accounts are linked by email.
+    const emailsRes = await fetch("https://api.github.com/user/emails", {
+      headers: {
+        Authorization: `Bearer ${tokenData.access_token}`,
+        "User-Agent": "LearnOpto",
+        Accept: "application/vnd.github+json",
+      },
+    });
+    const emailsData = emailsRes.ok ? ((await emailsRes.json()) as unknown) : [];
+    const verified = Array.isArray(emailsData)
+      ? (emailsData as { email?: string; primary?: boolean; verified?: boolean }[]).filter(
+          (entry) => entry.verified === true && typeof entry.email === "string"
+        )
+      : [];
+    const chosen = verified.find((entry) => entry.primary) ?? verified[0];
 
-    let user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      user = await prisma.user.create({
-        data: {
-          email,
-          name,
-          image,
-          provider: "github",
-          providerId: githubId,
-          lastLoginAt: new Date(),
-        },
-      });
-    } else {
-      user = await prisma.user.update({
-        where: { email },
-        data: {
-          provider: "github",
-          providerId: githubId,
-          name: user.name || name,
-          image: user.image || image,
-          lastLoginAt: new Date(),
-        },
-      });
+    if (!chosen?.email) {
+      redirectToLogin(res, "GithubEmailNotVerified", returnUrl);
+      return;
     }
+
+    const user = await findOrCreateOAuthUser({
+      provider: "github",
+      providerId: String(userData.id),
+      email: chosen.email,
+      name: userData.name || userData.login || null,
+      image: userData.avatar_url || null,
+    });
 
     const token = signAuthToken(user.id);
     setAuthCookie(res, token);

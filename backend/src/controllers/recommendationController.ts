@@ -67,25 +67,38 @@ const getSuggestedTopics = async (
   return { topics, source, generatedAt };
 };
 
-const getTrendingTopics = async (excludeUserId: string): Promise<{ topic: string; searches: number }[]> => {
+/**
+ * Popular topics across LearnOpto in the last 30 days. A topic is only shown once at least
+ * TRENDING_MIN_USERS different people searched it, so one person's (possibly personal) query
+ * is never displayed to everyone else.
+ */
+const TRENDING_MIN_USERS = 2;
+
+const getTrendingTopics = async (): Promise<{ topic: string; searches: number }[]> => {
   const since = new Date(Date.now() - 30 * 86_400_000);
   const rows = await prisma.searchHistory.groupBy({
-    by: ["query"],
-    where: { createdAt: { gte: since }, userId: { not: excludeUserId } },
+    by: ["query", "userId"],
+    where: { createdAt: { gte: since } },
     _count: { query: true },
     orderBy: { _count: { query: "desc" } },
-    take: 20,
+    take: 500,
   });
 
-  const merged = new Map<string, { topic: string; searches: number }>();
+  const byTopic = new Map<string, { topic: string; searches: number; users: Set<string> }>();
   for (const row of rows) {
     const key = normalizeTopic(row.query);
-    if (!key) continue;
-    const existing = merged.get(key);
-    if (existing) existing.searches += row._count.query;
-    else merged.set(key, { topic: row.query.trim(), searches: row._count.query });
+    if (!key || key.length > 60) continue;
+    const entry = byTopic.get(key) ?? { topic: row.query.trim(), searches: 0, users: new Set<string>() };
+    entry.searches += row._count.query;
+    entry.users.add(row.userId);
+    byTopic.set(key, entry);
   }
-  return Array.from(merged.values()).sort((a, b) => b.searches - a.searches).slice(0, 8);
+
+  return Array.from(byTopic.values())
+    .filter((entry) => entry.users.size >= TRENDING_MIN_USERS)
+    .sort((a, b) => b.users.size - a.users.size || b.searches - a.searches)
+    .slice(0, 8)
+    .map(({ topic, searches }) => ({ topic, searches }));
 };
 
 /**
@@ -119,7 +132,7 @@ export const getRecommendations = async (req: AuthenticatedRequest, res: Respons
         take: 500,
         select: { url: true },
       }),
-      getTrendingTopics(userId),
+      getTrendingTopics(),
     ]);
 
     const interests = computeInterests(searches);

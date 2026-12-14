@@ -64,6 +64,30 @@ app.use("/api/", (_req, res) => {
   res.status(404).json({ error: "Not found" });
 });
 
+// JSON errors for the API (body-parser failures would otherwise produce HTML error pages).
+app.use((error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+  const err = error as { type?: string; status?: number; statusCode?: number };
+  if (err?.type === "entity.parse.failed") {
+    res.status(400).json({ error: "Request body must be valid JSON" });
+    return;
+  }
+  if (err?.type === "entity.too.large") {
+    res.status(413).json({ error: "Request body is too large" });
+    return;
+  }
+  const status = err?.status ?? err?.statusCode;
+  if (typeof status === "number" && status >= 400 && status < 500) {
+    res.status(status).json({ error: "Bad request" });
+    return;
+  }
+  console.error("Unhandled API error:", error);
+  res.status(500).json({ error: "Internal server error" });
+});
+
 app.listen(PORT);
 
 export default httpServerHandler({ port: PORT });
