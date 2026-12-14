@@ -18,6 +18,15 @@ export const rememberPendingSearch = (value: string | null | undefined): void =>
   }
 };
 
+/** The topic waiting to run after sign-in, without clearing it. */
+export const peekPendingSearch = (): string | null => {
+  try {
+    return clean(sessionStorage.getItem(KEY));
+  } catch {
+    return null;
+  }
+};
+
 /** Returns the requested search from the URL (?q=) or from before sign-in, and clears both. */
 export const takePendingSearch = (): string | null => {
   const params = new URLSearchParams(window.location.search);

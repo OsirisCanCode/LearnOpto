@@ -13,7 +13,7 @@
     // Pre-rendered pages live at dist/<page>/index.html. Serve them at /<page> (their canonical
     // and sitemap URL) instead of redirecting to /<page>/.
     "html_handling": "drop-trailing-slash",
-    "run_worker_first": ["/api/*", "/health"]
+    "run_worker_first": ["/*", "!/assets/*", "!/*.*"]
   },
 
   // www.learnopto.site is 301-redirected to the apex by a zone Redirect Rule (see

@@ -91,7 +91,7 @@ const OverviewTab = ({ onOpenUser }: { onOpenUser: (id: string) => void }) => {
         <StatTile label="Total users" value={data.users.total} hint={providers || undefined} />
         <StatTile label="New users (7 days)" value={data.users.new7d} hint={`${data.users.new30d} in 30 days`} />
         <StatTile label="Signed in (7 days)" value={data.users.active7d} hint={`${data.searches.searchers7d} searched`} />
-        <StatTile label="Searches today" value={data.searches.today} hint={`${data.searches.last7d} in 7 days`} />
+        <StatTile label="Searches today (UTC)" value={data.searches.today} hint={`${data.searches.last7d} in 7 days · deleted searches not counted`} />
         <StatTile label="Searches (all time)" value={data.searches.lifetime} />
         <StatTile label="AI requests (all time)" value={data.searches.geminiRequests} hint="Gemini calls, incl. retries" />
         <StatTile label="Saved resources" value={data.library.saved} hint={`${data.library.clicks} links opened`} />

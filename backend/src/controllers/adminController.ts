@@ -108,7 +108,8 @@ export const getOverview = async (_req: AuthenticatedRequest, res: Response): Pr
     prisma.user.count({ where: { blockedAt: { not: null } } }),
     prisma.user.groupBy({ by: ["provider"], _count: { _all: true } }),
     prisma.user.aggregate({ _sum: { searchCount: true, totalGeminiRequests: true } }),
-    prisma.user.aggregate({ _sum: { dailySearchCount: true }, where: { dailySearchDate: { gte: today } } }),
+    // Same source as the 7-day figure, so "today" can never exceed it.
+    prisma.searchHistory.count({ where: { createdAt: { gte: today } } }),
     prisma.searchHistory.count({ where: { createdAt: { gte: since7 } } }),
     prisma.searchHistory.groupBy({ by: ["userId"], where: { createdAt: { gte: since7 } } }),
     prisma.savedResource.count(),
@@ -156,7 +157,7 @@ export const getOverview = async (_req: AuthenticatedRequest, res: Response): Pr
     },
     searches: {
       lifetime: lifetime._sum.searchCount ?? 0,
-      today: searchesToday._sum.dailySearchCount ?? 0,
+      today: searchesToday,
       last7d: searches7,
       searchers7d: searchers7.length,
       geminiRequests: lifetime._sum.totalGeminiRequests ?? 0,
