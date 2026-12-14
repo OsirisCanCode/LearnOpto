@@ -91,6 +91,9 @@ model SearchResource {
   rating Float?
   rank   Int?
 
+  // Short label for why the resource ranks well ("2.2M views", "4.7/5 (200k+ ratings)").
+  popularity String?
+
   createdAt DateTime @default(now())
 
   searchId String

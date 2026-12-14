@@ -22,6 +22,8 @@ interface Resource {
   description: string;
   url: string;
   type: ResourceType;
+  /** Why it ranks well, e.g. "2.2M views". Only search results have it. */
+  popularity?: string | null;
 }
 
 interface SavedResource {
@@ -607,6 +609,11 @@ export default function Dashboard() {
                 <h2 className="font-poppins text-base sm:text-lg font-semibold text-foreground break-words">
                   Results for “{shownTopic}”
                 </h2>
+                {rawResources.length > 0 && (
+                  <span className="text-[11px] text-muted-foreground">
+                    {rawResources.length} {rawResources.length === 1 ? "resource" : "resources"}, ranked by popularity
+                  </span>
+                )}
                 {shownHistoryEntry && (
                   <span className="text-[11px] text-muted-foreground">from {formatDate(shownHistoryEntry.createdAt)}</span>
                 )}
@@ -618,7 +625,9 @@ export default function Dashboard() {
               <div className="p-8 sm:p-12 text-center border border-dashed border-border rounded-2xl bg-card">
                 <Loader2 className="w-7 h-7 text-primary animate-spin mx-auto mb-3" />
                 <p className="text-sm font-medium text-foreground">Searching for top learning resources...</p>
-                <p className="text-xs text-muted-foreground mt-1">Curating YouTube videos, podcasts, docs, and courses</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Finding about 30 YouTube videos, podcasts, docs and courses, and checking every link. This takes 20–40 seconds.
+                </p>
               </div>
             ) : filteredResources.length > 0 ? (
               <AnimatePresence mode="wait">
@@ -640,6 +649,7 @@ export default function Dashboard() {
                     >
                       <ResourceCard
                         {...resource}
+                        views={resource.popularity ?? undefined}
                         index={i}
                         isSaved={savedMap.has(resource.url)}
                         savedId={savedMap.get(resource.url)}

@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type GenerateContentConfig } from "@google/genai";
 
 class GeminiKeyManager {
   private keys: string[] = [];
@@ -69,8 +69,21 @@ class GeminiKeyManager {
    */
   public async generateContent(
     prompt: string,
-    modelName: string = "gemini-2.5-flash"
+    modelName: string = "gemini-2.5-flash",
+    config?: GenerateContentConfig
   ): Promise<any> {
+    return (await this.generateWithStats(prompt, modelName, config)).response;
+  }
+
+  /**
+   * Same as generateContent, and also reports how many API calls it took (one per key tried).
+   * Each one is an outgoing request, which counts against the Workers per-request limit.
+   */
+  public async generateWithStats(
+    prompt: string,
+    modelName: string = "gemini-2.5-flash",
+    config?: GenerateContentConfig
+  ): Promise<{ response: any; attempts: number }> {
     if (this.keys.length === 0) {
       throw new Error("No Gemini API keys configured on server.");
     }
@@ -87,11 +100,12 @@ class GeminiKeyManager {
         const response = await ai.models.generateContent({
           model: modelName,
           contents: prompt,
+          ...(config ? { config } : {}),
         });
 
         // On success, advance current index for round-robin load distribution
         this.currentIndex = (keyIndex + 1) % this.keys.length;
-        return response;
+        return { response, attempts: attempt + 1 };
       } catch (err: any) {
         lastError = err;
         console.warn(
