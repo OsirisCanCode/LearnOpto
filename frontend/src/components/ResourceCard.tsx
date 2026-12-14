@@ -1,7 +1,9 @@
-import { ExternalLink, TrendingUp, Bookmark, BookmarkCheck } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState } from "react";
+import { ExternalLink, TrendingUp, Bookmark, BookmarkCheck, Play, ListVideo } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { API_BASE_URL } from "@/lib/api";
+import { parseYouTube, youTubeEmbedUrl, youTubeThumbnail } from "@/lib/youtube";
 
 export interface ResourceCardProps {
   id?: string;
@@ -12,6 +14,9 @@ export interface ResourceCardProps {
   source?: string;
   index: number;
   views?: string;
+  /** Channel or author, when known (YouTube results carry the real channel name). */
+  author?: string | null;
+  thumbnail?: string | null;
   isSaved?: boolean;
   savedId?: string;
   onToggleSave?: (data: {
@@ -23,7 +28,6 @@ export interface ResourceCardProps {
     isSaved?: boolean;
     savedId?: string;
   }) => void;
-  /** Called after the resource link is opened (used to refresh the Viewed count). */
   onOpen?: () => void;
 }
 
@@ -49,55 +53,108 @@ const typeLabels: Record<string, string> = {
   course: "Course",
 };
 
+/** Counts the resource as opened, for the learner's stats. Never blocks or shows an error. */
+const recordOpen = (url: string) => {
+  fetch(`${API_BASE_URL}/api/resources/interaction`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ url }),
+  }).catch(() => undefined);
+};
+
 export const ResourceCard = ({
-  id,
   title,
   description,
   url,
   type,
   source,
-  index,
   views,
+  author,
+  thumbnail,
   isSaved = false,
   savedId,
   onToggleSave,
   onOpen,
 }: ResourceCardProps) => {
+  const youtube = parseYouTube(url);
+  const preview = youtube ? youTubeThumbnail(youtube, thumbnail) : null;
+  const [playing, setPlaying] = useState(false);
+  const [previewBroken, setPreviewBroken] = useState(false);
+
   const handleOpenLink = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (!url || url === "#" || url === "") return;
-
-    // Fire non-blocking tracking call in background
-    fetch(`${API_BASE_URL}/api/resources/interaction`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ url }),
-    }).catch(() => {
-      // Fail silently on tracking errors — never show error toast
-    });
-
-    window.open(url, "_blank", "noopener,noreferrer");
+    if (!url || url === "#") {
+      e.preventDefault();
+      return;
+    }
+    // The link itself opens the page (keeps middle-click, copy link, screen-reader semantics).
+    recordOpen(url);
     onOpen?.();
   };
 
+  const play = () => {
+    setPlaying(true);
+    recordOpen(url);
+    onOpen?.();
+  };
+
+  const showMedia = youtube && (playing || (preview && !previewBroken) || youtube.kind === "playlist");
+
   return (
-    <Card
-      className="group hover:border-primary/40 shadow-sm hover:shadow-md transition-all duration-300 bg-card border border-border/80 overflow-hidden rounded-2xl flex flex-col min-w-0"
-      style={{ animationDelay: `${index * 50}ms` }}
-    >
-      <CardHeader className="pb-3 space-y-3 p-5">
-        <div className="flex flex-wrap gap-2 items-center justify-between">
-          <div className="flex flex-wrap gap-2 items-center min-w-0">
+    <Card className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-primary/40 hover:shadow-md">
+      {youtube && showMedia && (
+        <div className="relative aspect-video w-full overflow-hidden border-b border-border/60 bg-muted">
+          {playing ? (
+            <iframe
+              src={youTubeEmbedUrl(youtube)}
+              title={title}
+              className="absolute inset-0 h-full w-full"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={play}
+              aria-label={`Play “${title}” here`}
+              className="group/play absolute inset-0 flex h-full w-full items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+            >
+              {preview && !previewBroken ? (
+                <img
+                  src={preview}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  onError={() => setPreviewBroken(true)}
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 ease-out group-hover/play:scale-[1.03]"
+                />
+              ) : (
+                <ListVideo className="h-10 w-10 text-muted-foreground" aria-hidden />
+              )}
+              <span className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/0 to-black/0" aria-hidden />
+              <span className="relative flex items-center gap-2 rounded-full bg-black/70 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-sm transition-colors duration-150 group-hover/play:bg-primary">
+                <Play className="h-3.5 w-3.5 fill-current" aria-hidden />
+                {youtube.kind === "playlist" ? "Play playlist here" : "Play here"}
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+
+      <CardHeader className="space-y-3 p-5 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Badge
-              className={`${typeColors[type] || "bg-primary/10 text-primary"} font-inter text-[11px] px-2.5 py-0.5 rounded-lg border border-primary/20 font-semibold`}
+              className={`${typeColors[type] || "bg-primary/10 text-primary"} rounded-lg border border-primary/20 px-2.5 py-0.5 font-inter text-[11px] font-semibold`}
             >
               {typeLabels[type] || type}
             </Badge>
             {views && (
               <Badge
                 variant="secondary"
-                className="gap-1 text-[11px] px-2.5 py-0.5 rounded-lg font-inter font-medium"
+                className="gap-1 rounded-lg px-2.5 py-0.5 font-inter text-[11px] font-medium"
                 title="Popularity, as estimated by the AI when it picked this resource"
               >
                 <TrendingUp className="h-3 w-3" aria-hidden="true" />
@@ -107,55 +164,50 @@ export const ResourceCard = ({
           </div>
 
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
-              if (onToggleSave) {
-                onToggleSave({
-                  title,
-                  description,
-                  url,
-                  source: source || type,
-                  type,
-                  isSaved,
-                  savedId,
-                });
-              }
+              onToggleSave?.({ title, description, url, source: source || type, type, isSaved, savedId });
             }}
-            title={isSaved ? "Remove from saved" : "Save resource"}
-            className="text-muted-foreground hover:text-primary active:scale-95 transition-all min-w-[44px] min-h-[44px] p-2 flex items-center justify-center rounded-xl hover:bg-accent -mr-1"
+            aria-pressed={isSaved}
+            aria-label={isSaved ? `Remove “${title}” from saved` : `Save “${title}”`}
+            title={isSaved ? "Remove from saved" : "Save to your library"}
+            className="-mr-1 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl p-2 text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-accent hover:text-primary active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {isSaved ? (
-              <BookmarkCheck className="h-5 w-5 text-primary fill-primary/20" />
-            ) : (
-              <Bookmark className="h-5 w-5" />
-            )}
+            {isSaved ? <BookmarkCheck className="h-5 w-5 fill-primary/20 text-primary" /> : <Bookmark className="h-5 w-5" />}
           </button>
         </div>
 
-        <CardTitle
-          onClick={handleOpenLink}
-          className="text-base sm:text-lg group-hover:text-primary transition-colors font-bold tracking-tight font-poppins leading-snug line-clamp-2 cursor-pointer break-words min-w-0"
-        >
-          {title}
-        </CardTitle>
+        <h3 className="min-w-0 font-poppins text-base font-bold leading-snug tracking-tight sm:text-lg">
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={handleOpenLink}
+            className="line-clamp-2 break-words rounded-sm transition-colors duration-150 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {title}
+          </a>
+        </h3>
+        {author && <p className="-mt-1.5 truncate text-xs font-medium text-muted-foreground">{author}</p>}
 
-        <CardDescription className="line-clamp-3 text-xs sm:text-sm mt-1.5 font-inter leading-relaxed break-words min-w-0">
+        <CardDescription className="mt-1.5 line-clamp-3 min-w-0 break-words font-inter text-xs leading-relaxed sm:text-sm">
           {description}
         </CardDescription>
       </CardHeader>
-      <CardContent className="pt-0 p-5 mt-auto">
+      <CardContent className="mt-auto p-5 pt-0">
         <a
           href={url}
           target="_blank"
           rel="noopener noreferrer"
           onClick={handleOpenLink}
-          className="inline-flex items-center gap-2 text-primary hover:text-primary/80 font-semibold text-xs sm:text-sm font-inter group/link min-h-[44px] py-1 break-words min-w-0"
+          aria-label={`Open “${title}” in a new tab`}
+          className="group/link inline-flex min-h-[44px] min-w-0 items-center gap-2 break-words py-1 font-inter text-xs font-semibold text-primary hover:text-primary/80 sm:text-sm"
         >
-          <span className="line-clamp-1">Visit Resource</span>
-          <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 group-hover/link:translate-x-1 transition-all" />
+          <span className="line-clamp-1">{youtube ? "Open on YouTube" : "Visit Resource"}</span>
+          <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 transition-transform duration-150 group-hover/link:translate-x-0.5" />
         </a>
       </CardContent>
     </Card>
   );
 };
-

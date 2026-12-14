@@ -7,6 +7,7 @@ import { navigateBack } from "@/lib/navigation";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildOrganizationSchema } from "@/components/seo/schemaHelpers";
+import { SiteFooter } from "@/components/SiteFooter";
 
 export default function AboutCreator() {
   const orgSchema = buildOrganizationSchema();
@@ -144,12 +145,7 @@ export default function AboutCreator() {
         </motion.div>
       </main>
 
-      {/* Footer */}
-      <footer className="w-full py-4 text-center border-t border-border/40 bg-background">
-        <p className="text-xs text-muted-foreground">
-          © {new Date().getFullYear()} LearnOpto. Built with precision for continuous learners.
-        </p>
-      </footer>
+      <SiteFooter width="max-w-4xl" />
     </div>
   );
 }

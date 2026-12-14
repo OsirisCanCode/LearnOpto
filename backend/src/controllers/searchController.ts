@@ -250,6 +250,29 @@ export const getHistory = async (req: AuthenticatedRequest, res: Response): Prom
 };
 
 // New endpoints for ownership validation examples
+/**
+ * Deletes every search (and its results) for the signed-in user, plus what was derived from them:
+ * the cached "learn next" suggestions and the favourite topic in their stats.
+ */
+export const clearHistory = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const userId = req.userId;
+  if (!userId) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  try {
+    const [deleted] = await prisma.$transaction([
+      prisma.searchHistory.deleteMany({ where: { userId } }),
+      prisma.userRecommendation.deleteMany({ where: { userId } }),
+      prisma.userAnalytics.updateMany({ where: { userId }, data: { favoriteTopic: null } }),
+    ]);
+    res.status(200).json({ success: true, deleted: deleted.count });
+  } catch (error) {
+    console.error("Error clearing history:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
 export const deleteHistoryItem = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const userId = req.userId;

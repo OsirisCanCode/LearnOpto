@@ -119,3 +119,110 @@ export const deleteAccount = async (req: AuthenticatedRequest, res: Response): P
     res.status(500).json({ error: "Internal server error" });
   }
 };
+
+/** Account facts for the Settings page: how they sign in, since when, and how much is stored. */
+export const getProfile = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const userId = req.userId;
+  if (!userId) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  try {
+    const [user, searches, saved, interactions] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { provider: true, createdAt: true, lastLoginAt: true } }),
+      prisma.searchHistory.count({ where: { userId } }),
+      prisma.savedResource.count({ where: { userId } }),
+      prisma.resourceInteraction.count({ where: { userId } }),
+    ]);
+    if (!user) {
+      res.status(404).json({ error: "Account not found" });
+      return;
+    }
+    res.status(200).json({ profile: { ...user, stored: { searches, saved, interactions } } });
+  } catch (error) {
+    console.error("Error fetching profile:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+/**
+ * Everything LearnOpto stores about the signed-in user, as a JSON download ("Download my data").
+ * Internal security fields (token version) are left out; everything else is included.
+ */
+export const exportMyData = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const userId = req.userId;
+  if (!userId) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  try {
+    const [user, preferences, analytics, searches, saved, interactions, recommendations, adminActions] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          email: true,
+          name: true,
+          image: true,
+          provider: true,
+          providerId: true,
+          role: true,
+          blockedAt: true,
+          searchCount: true,
+          dailySearchCount: true,
+          dailySearchDate: true,
+          createdAt: true,
+          updatedAt: true,
+          lastLoginAt: true,
+        },
+      }),
+      prisma.userPreference.findUnique({ where: { userId }, omit: { id: true, userId: true } }),
+      prisma.userAnalytics.findUnique({ where: { userId }, omit: { id: true, userId: true } }),
+      prisma.searchHistory.findMany({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        omit: { userId: true },
+        include: {
+          resources: {
+            orderBy: [{ rank: "asc" }, { createdAt: "asc" }],
+            omit: { searchId: true },
+          },
+        },
+      }),
+      prisma.savedResource.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, omit: { userId: true } }),
+      prisma.resourceInteraction.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, omit: { userId: true } }),
+      prisma.userRecommendation.findUnique({ where: { userId }, select: { topics: true, generatedAt: true } }),
+      prisma.adminAuditLog.findMany({
+        where: { targetUserId: userId },
+        orderBy: { createdAt: "desc" },
+        select: { action: true, createdAt: true },
+      }),
+    ]);
+    if (!user) {
+      res.status(404).json({ error: "Account not found" });
+      return;
+    }
+
+    const exportedAt = new Date();
+    const body = {
+      about:
+        "Everything LearnOpto stores about your account, as of exportedAt. See https://learnopto.site/privacy for what each part is used for.",
+      exportedAt: exportedAt.toISOString(),
+      account: user,
+      preferences,
+      activitySummary: analytics,
+      searches,
+      savedResources: saved,
+      resourceInteractions: interactions,
+      cachedRecommendations: recommendations,
+      adminActionsOnYourAccount: adminActions,
+    };
+    const date = exportedAt.toISOString().slice(0, 10);
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Content-Disposition", `attachment; filename="learnopto-data-${date}.json"`);
+    res.type("application/json").send(JSON.stringify(body, null, 2));
+  } catch (error) {
+    console.error("Error exporting user data:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+

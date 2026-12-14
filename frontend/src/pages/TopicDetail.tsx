@@ -7,6 +7,7 @@ import NotFound from "./NotFound";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildCourseSchema, buildBreadcrumbSchema, buildFAQSchema } from "@/components/seo/schemaHelpers";
+import { SiteFooter } from "@/components/SiteFooter";
 
 interface TopicData {
   slug: string;
@@ -315,17 +316,7 @@ function TopicDetailContent({ topic }: { topic: TopicData }) {
         </motion.div>
       </main>
 
-      {/* Footer */}
-      <footer className="w-full py-4 px-6 border-t border-border/40 bg-background">
-        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-muted-foreground">
-          <p>© {new Date().getFullYear()} LearnOpto. All rights reserved.</p>
-          <div className="flex items-center gap-4">
-            <a href="/faq" className="hover:text-foreground transition-colors">FAQ</a>
-            <a href="/about" className="hover:text-foreground transition-colors">About Creator</a>
-            <a href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</a>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter width="max-w-4xl" />
     </div>
   );
 }

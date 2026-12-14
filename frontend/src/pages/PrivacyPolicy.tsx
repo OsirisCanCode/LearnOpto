@@ -1,155 +1,283 @@
-import { motion } from "framer-motion";
-import { Sparkles, ShieldCheck, Database, Lock, Eye, ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { navigateBack } from "@/lib/navigation";
+import { LegalPage, type LegalSection } from "@/components/legal/LegalPage";
+import { SITE } from "@/lib/site";
 
-import { SEOHead } from "@/components/seo/SEOHead";
+const mail = (address: string) => <a href={`mailto:${address}`}>{address}</a>;
+
+const sections: LegalSection[] = [
+  {
+    id: "who-we-are",
+    title: "Who we are",
+    body: (
+      <>
+        <p>
+          LearnOpto ({SITE.url}) is run by {SITE.operator}, an individual based in India. {SITE.operator} decides why and
+          how your personal data is processed, which makes LearnOpto the <strong>Data Fiduciary</strong> under India's
+          Digital Personal Data Protection Act, 2023 (DPDP Act), and the <strong>controller</strong> under the EU and UK
+          GDPR.
+        </p>
+        <p>For anything about your data, write to {mail(SITE.privacyEmail)}. A person reads every message.</p>
+      </>
+    ),
+  },
+  {
+    id: "what-we-collect",
+    title: "What we collect",
+    body: (
+      <>
+        <h3>When you sign in with Google or GitHub</h3>
+        <ul>
+          <li>Your verified email address, your name and the address of your profile picture.</li>
+          <li>Which of the two you used, and your account number there (so the same account signs you in next time).</li>
+        </ul>
+        <p>We never see or store a password.</p>
+
+        <h3>When you use LearnOpto</h3>
+        <ul>
+          <li>
+            <strong>Searches:</strong> every topic you search for and when, with the results we found for it (titles,
+            links, descriptions, popularity labels and their order).
+          </li>
+          <li>
+            <strong>Your library:</strong> the resources you save.
+          </li>
+          <li>
+            <strong>Activity:</strong> which result links you open or save, and totals built from that (number of
+            searches, links opened and saved, your most-searched topic, when you were last active).
+          </li>
+          <li>
+            <strong>Preferences:</strong> the formats you prefer (videos, podcasts, docs, courses).
+          </li>
+          <li>
+            <strong>Account records:</strong> when you joined and last signed in, how many searches you've made today
+            (for the daily limit), and the topic suggestions we last made for you.
+          </li>
+        </ul>
+
+        <h3>Technical data</h3>
+        <ul>
+          <li>
+            When you sign in we email you a sign-in alert showing the time, your browser and your IP address. The IP
+            address and browser go into that email and are not stored in our database.
+          </li>
+          <li>Your IP address is used, without being stored by us, to limit how many requests one connection can make.</li>
+          <li>
+            Cloudflare, which runs the site, keeps technical request logs (which can include your IP address and
+            browser) for up to 3 days so we can fix errors.
+          </li>
+        </ul>
+        <p>
+          We don't use advertising or analytics trackers, we don't collect your precise location, and we don't ask for
+          payment details.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "how-we-use-it",
+    title: "How we use it",
+    body: (
+      <>
+        <ul>
+          <li>
+            <strong>To run LearnOpto for you:</strong> signing you in, finding resources, keeping your history and
+            library, showing your stats and "learn next" suggestions, and applying the daily search limit. This is
+            processing you ask for by using the service.
+          </li>
+          <li>
+            <strong>To keep LearnOpto safe:</strong> rate limits, sign-in alerts, and suspending accounts that misuse the
+            service.
+          </li>
+          <li>
+            <strong>To build a future learning model:</strong> we keep search histories, format preferences and resource
+            activity to develop a machine-learning model that adapts recommendations to how people learn. Only data still
+            in your account is used. Anything you delete, and everything in a deleted account, is not used. If you don't
+            want your data used this way, delete it or your account (see <a href="#your-rights">Your rights</a>). We'll
+            update this page, and email you about material changes, before the model is used to make decisions about you.
+          </li>
+        </ul>
+        <p>We don't sell, rent or trade your personal data, and we don't use it for advertising.</p>
+      </>
+    ),
+  },
+  {
+    id: "who-sees-it",
+    title: "Who else receives it",
+    body: (
+      <>
+        <p>These services process data for us, only for the purposes above:</p>
+        <ul>
+          <li>
+            <strong>Cloudflare</strong> hosts the website and API and protects them from attacks.
+          </li>
+          <li>
+            <strong>Neon</strong> hosts the database that holds your account, history and library.
+          </li>
+          <li>
+            <strong>Google Gemini</strong> receives the topics you search for, and your recent topics when we suggest
+            what to learn next. LearnOpto uses Gemini's free tier, under which Google may use what it receives to improve
+            its products and its reviewers may read it.{" "}
+            <strong>Don't type personal information into the search box.</strong>
+          </li>
+          <li>
+            <strong>Google and GitHub</strong> sign you in and share the profile details listed above.
+          </li>
+          <li>
+            <strong>Resend</strong> delivers sign-in alert emails (your email address, name, browser and IP address).
+          </li>
+          <li>
+            <strong>YouTube (Google)</strong> serves video thumbnails, and the video player once you press play on a
+            video inside LearnOpto. Your browser contacts YouTube directly for these, so YouTube sees your IP address. See
+            the <a href="/cookies">Cookie Policy</a>.
+          </li>
+        </ul>
+        <p>
+          {SITE.operator}, as the site operator, can see account details and activity in an admin panel, to run the
+          service and stop abuse. Every admin action is logged.
+        </p>
+        <p>We disclose data to authorities only when Indian law requires it.</p>
+      </>
+    ),
+  },
+  {
+    id: "where-its-stored",
+    title: "Where it's stored",
+    body: (
+      <p>
+        Our database is hosted by Neon in the United States (Ohio). Cloudflare, Google, GitHub and Resend also run their
+        services on servers outside India, mainly in the United States. The DPDP Act allows this. For visitors in the EU and UK, these providers transfer data under the European
+        Commission's standard contractual clauses or an equivalent safeguard.
+      </p>
+    ),
+  },
+  {
+    id: "how-long",
+    title: "How long we keep it",
+    body: (
+      <ul>
+        <li>Your account, history, library, activity and preferences: until you delete them or your account.</li>
+        <li>
+          Deleting is immediate in our database. Deleted data can stay in the database provider's short-term backups for
+          up to 7 days, and is then gone.
+        </li>
+        <li>Sign-in security records: a few minutes.</li>
+        <li>Cloudflare request logs: up to 3 days.</li>
+        <li>Sign-in alert emails: in your inbox, under your control.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "your-rights",
+    title: "Your rights",
+    body: (
+      <>
+        <p>You can, at any time:</p>
+        <ul>
+          <li>
+            <strong>Get a copy of your data:</strong> <a href="/settings">Settings → Download my data</a> gives you
+            everything we store about you as a file.
+          </li>
+          <li>
+            <strong>Delete it:</strong> remove single searches or saved resources from your dashboard, clear all your
+            history, or delete your account and everything in it, from <a href="/settings">Settings</a>.
+          </li>
+          <li>
+            <strong>Correct it:</strong> your name, email and picture come from Google or GitHub. Change them there and
+            sign in again, or write to us.
+          </li>
+          <li>
+            <strong>Withdraw consent:</strong> stop using LearnOpto and delete your account. This doesn't affect
+            processing that happened before.
+          </li>
+          <li>
+            <strong>Nominate someone</strong> to exercise these rights for you if you die or can't, by writing to us.
+          </li>
+          <li>
+            <strong>Complain:</strong> write to {mail(SITE.privacyEmail)} first; we reply within 30 days. If you're not
+            satisfied, you can complain to the Data Protection Board of India.
+          </li>
+        </ul>
+        <p>
+          If you're in the EU or UK, you also have the right to object to or restrict processing, to take your data to
+          another service (the download is machine-readable JSON), and to complain to your local data protection
+          authority.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "children",
+    title: "Children",
+    body: (
+      <p>
+        LearnOpto is for people aged 18 and over. If you're under 18, use it only with your parent or guardian's consent;
+        they can ask us to delete your account at any time. If we learn that a child is using LearnOpto without that
+        consent, we'll delete the account.
+      </p>
+    ),
+  },
+  {
+    id: "cookies",
+    title: "Cookies",
+    body: (
+      <p>
+        We use one cookie to keep you signed in and one that protects sign-in for a few minutes. Both are essential, so
+        there's nothing to accept and nothing that tracks you. The <a href="/cookies">Cookie Policy</a> lists everything
+        stored in your browser.
+      </p>
+    ),
+  },
+  {
+    id: "security",
+    title: "Security",
+    body: (
+      <ul>
+        <li>Everything travels over HTTPS.</li>
+        <li>
+          Your session is a signed token in a cookie that page scripts can't read. "Sign out of all devices" in{" "}
+          <a href="/settings">Settings</a> ends every session at once.
+        </li>
+        <li>Only the site operator can open the admin panel, and every admin action is logged.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "changes",
+    title: "Changes to this policy",
+    body: (
+      <p>
+        When this policy changes, the date at the top changes. If a change affects how your data is used, we'll tell you
+        on your dashboard or by email before it takes effect.
+      </p>
+    ),
+  },
+  {
+    id: "contact",
+    title: "Contact",
+    body: (
+      <p>
+        Privacy questions, requests and complaints: {mail(SITE.privacyEmail)}. Anything else: {mail(SITE.supportEmail)}.
+      </p>
+    ),
+  },
+];
 
 export default function PrivacyPolicy() {
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-background text-foreground font-inter relative overflow-hidden">
-      <SEOHead
-        title="Privacy Policy — LearnOpto"
-        description="LearnOpto Privacy Policy. Details on HTTP-Only cookie security, data handling, and privacy protections for our AI search platform."
-        canonicalUrl="https://learnopto.site/privacy"
-      />
-      {/* Ambient background orbs */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10">
-        <div className="absolute -top-[20%] -right-[10%] w-[500px] h-[500px] rounded-full bg-primary/[0.04] blur-[120px]" />
-        <div className="absolute -bottom-[20%] -left-[10%] w-[500px] h-[500px] rounded-full bg-primary/[0.06] blur-[100px]" />
-      </div>
-
-      {/* Header */}
-      <header className="w-full px-6 py-4 flex items-center justify-between border-b border-border/40 bg-background/80 backdrop-blur-md sticky top-0 z-40">
-        <a
-          href="/"
-          aria-label="LearnOpto home"
-          className="flex items-center gap-2 hover:opacity-80 transition-opacity"
-        >
-          <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
-            <Sparkles className="w-4 h-4 text-primary-foreground" />
-          </div>
-          <span className="text-lg font-semibold tracking-tight font-poppins">LearnOpto</span>
-        </a>
-
-        <div className="flex items-center gap-3">
-          <ThemeToggle />
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={navigateBack}
-            className="text-xs font-medium text-muted-foreground hover:text-foreground gap-1.5"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back
-          </Button>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-6 py-12">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="space-y-10"
-        >
-          {/* Page Title */}
-          <div className="space-y-3">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent text-accent-foreground text-xs font-medium border border-primary/20">
-              <ShieldCheck className="w-3.5 h-3.5 text-primary" /> Data Transparency & Governance
-            </span>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight font-poppins">
-              Privacy Policy
-            </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground">
-              Last updated: December 2026 · Effective for all LearnOpto users
-            </p>
-          </div>
-
-          {/* Section 1: Data We Collect */}
-          <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 space-y-4">
-            <h2 className="text-lg font-bold font-poppins flex items-center gap-2 text-foreground">
-              <Database className="w-5 h-5 text-primary" /> 1. Information We Collect
-            </h2>
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              When you interact with LearnOpto, we collect specific data to provide and refine our AI-curated learning service:
-            </p>
-            <ul className="list-disc list-inside text-xs sm:text-sm text-muted-foreground space-y-2 pl-2">
-              <li><strong>Account Identification:</strong> Email address, display name, and avatar image provided during Google or GitHub OAuth authentication.</li>
-              <li><strong>Search History:</strong> Topics, keywords, and dates of learning requests submitted to our Gemini curation engine.</li>
-              <li><strong>Library & Preferences:</strong> Resources you bookmark/save to your personal library and format preferences (videos, podcasts, docs, courses).</li>
-              <li><strong>Interaction Logs:</strong> Which curated links you open or save, linked to your account, used for your stats and recommendations.</li>
-              <li><strong>Usage Counters:</strong> How many searches you make per day (for the daily limit) and when you last signed in.</li>
-            </ul>
-          </div>
-
-          {/* Section 2: How We Use Your Data (Future AI Model Deployment) */}
-          <div className="bg-accent/30 border border-primary/20 rounded-3xl p-6 sm:p-8 space-y-4">
-            <h2 className="text-lg font-bold font-poppins flex items-center gap-2 text-foreground">
-              <Eye className="w-5 h-5 text-primary" /> 2. Purpose & Future Model Deployment
-            </h2>
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              The primary purpose of collecting your search history, saved items, and interaction data is to power our core platform features and train future intelligence systems:
-            </p>
-            <div className="bg-card border border-border/80 rounded-2xl p-5 text-xs sm:text-sm text-foreground font-medium leading-relaxed shadow-sm">
-              "We store search histories, format preferences, and resource interaction logs specifically for the future deployment of an adaptive machine learning model. This model will analyze user progress patterns to suggest optimal 'what to study next' learning pathways."
-            </div>
-          </div>
-
-          {/* Section 3: Data Security & Cookies */}
-          <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 space-y-4">
-            <h2 className="text-lg font-bold font-poppins flex items-center gap-2 text-foreground">
-              <Lock className="w-5 h-5 text-primary" /> 3. Data Security & Cookies
-            </h2>
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              We employ strict security practices to safeguard your session and data:
-            </p>
-            <ul className="list-disc list-inside text-xs sm:text-sm text-muted-foreground space-y-2 pl-2">
-              <li>Your session is a signed token in an HTTP-only, Secure cookie that page scripts cannot read. You can end every session at once with "Sign out of all devices".</li>
-              <li>All API communication is transmitted over TLS/HTTPS encrypted connections.</li>
-              <li>We strictly do <strong>NOT</strong> sell, rent, or trade your personal data to advertising networks or third-party brokers.</li>
-            </ul>
-          </div>
-
-          {/* Section 4: Who processes your data */}
-          <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 space-y-4">
-            <h2 className="text-lg font-bold font-poppins flex items-center gap-2 text-foreground">
-              <Database className="w-5 h-5 text-primary" /> 4. Services That Process Your Data
-            </h2>
-            <ul className="list-disc list-inside text-xs sm:text-sm text-muted-foreground space-y-2 pl-2">
-              <li><strong>Cloudflare</strong> hosts the website and API.</li>
-              <li><strong>Neon</strong> hosts the database that stores your account and library.</li>
-              <li><strong>Google Gemini</strong> receives the topics you search for, to find resources and suggest what to learn next.</li>
-              <li><strong>Google and GitHub</strong> handle sign-in and share your verified email, name and avatar with us.</li>
-            </ul>
-          </div>
-
-          {/* Section 5: Your choices & admin access */}
-          <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 space-y-4">
-            <h2 className="text-lg font-bold font-poppins flex items-center gap-2 text-foreground">
-              <Eye className="w-5 h-5 text-primary" /> 5. Your Choices & Who Can See Your Data
-            </h2>
-            <ul className="list-disc list-inside text-xs sm:text-sm text-muted-foreground space-y-2 pl-2">
-              <li>You can delete any search from your history, and remove saved resources, at any time.</li>
-              <li>You can permanently delete your account and all of its data from the account menu on your dashboard ("Delete my account").</li>
-              <li>The site operator can view account details and activity in an admin panel to run the service and stop abuse (for example, suspending an account). Every admin action is logged.</li>
-            </ul>
-          </div>
-
-          {/* Section 6: Contact */}
-          <div className="text-xs text-muted-foreground pt-4 border-t border-border">
-            For questions or requests regarding your data, contact privacy@learnopto.dev.
-          </div>
-        </motion.div>
-      </main>
-
-      {/* Footer */}
-      <footer className="w-full py-4 text-center border-t border-border/40 bg-background">
-        <p className="text-xs text-muted-foreground">
-          © {new Date().getFullYear()} LearnOpto. All rights reserved.
-        </p>
-      </footer>
-    </div>
+    <LegalPage
+      title="Privacy Policy"
+      seoTitle="Privacy Policy — LearnOpto"
+      description="What LearnOpto collects, why, who receives it, how long it's kept, and how to download or delete your data."
+      path="/privacy"
+      summary={[
+        "We collect your Google or GitHub profile basics and what you do on LearnOpto: searches, saved resources, links you open and your preferences.",
+        "We use it to run your history, library, stats and suggestions, to keep the service safe, and to build a future learning model. Deleted data isn't used.",
+        "Search topics are sent to Google's Gemini AI, so don't put personal information in them.",
+        "No ads, no tracking cookies, and we never sell your data.",
+        <>
+          Download or delete your data at any time in <a href="/settings">Settings</a>.
+        </>,
+      ]}
+      sections={sections}
+    />
   );
 }

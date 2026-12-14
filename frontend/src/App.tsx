@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { AuthProvider } from "@/components/auth/AuthContext";
 import { ProtectedRoute, GuestRoute, AdminRoute } from "@/components/auth/ProtectedRoute";
+import { applyPendingScroll, markForwardNavigation } from "@/lib/navigation";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 // Code-split page components for fast initial mobile paint
@@ -18,6 +19,8 @@ const Admin = lazy(() => import("./pages/Admin"));
 const AboutCreator = lazy(() => import("./pages/AboutCreator"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
+const CookiePolicy = lazy(() => import("./pages/CookiePolicy"));
+const Settings = lazy(() => import("./pages/Settings"));
 const FAQ = lazy(() => import("./pages/FAQ"));
 const TopicDetail = lazy(() => import("./pages/TopicDetail"));
 const RoadmapDetail = lazy(() => import("./pages/RoadmapDetail"));
@@ -72,6 +75,14 @@ const renderPage = (path: string) => {
   if (normalized === "/faq") return <FAQ />;
   if (normalized === "/privacy") return <PrivacyPolicy />;
   if (normalized === "/terms") return <TermsOfService />;
+  if (normalized === "/cookies") return <CookiePolicy />;
+  if (normalized === "/settings") {
+    return (
+      <ProtectedRoute>
+        <Settings />
+      </ProtectedRoute>
+    );
+  }
 
   // Dynamic parameterized routes with sanitization
   if (normalized.startsWith("/topics/")) {
@@ -125,8 +136,12 @@ const AnimatedRoutes = () => {
         if (url.origin !== window.location.origin) return;
 
         event.preventDefault();
+        const samePage = normalizePath(url.pathname) === normalizePath(window.location.pathname);
+        markForwardNavigation(url.hash);
         window.history.pushState({}, "", `${url.pathname}${url.search}${url.hash}`);
         syncPath();
+        // Same page (only the #hash or query changed): there is no page change to wait for.
+        if (samePage) applyPendingScroll();
       } catch {
         // Invalid URL ignore
       }
@@ -142,7 +157,7 @@ const AnimatedRoutes = () => {
   }, []);
 
   return (
-    <AnimatePresence mode="wait">
+    <AnimatePresence mode="wait" onExitComplete={applyPendingScroll}>
       <motion.div
         key={normalizePath(path)}
         initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
