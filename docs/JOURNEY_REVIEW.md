@@ -89,9 +89,18 @@ lands on `/admin`. Everyone else lands on `/dashboard`.
 - **Not tested here:** real Google/GitHub sign-in (needs the production OAuth secrets; locally I
   used test sessions signed with a local key) and a real Gemini search.
 
-## To ship it
+## Shipped (2026-12-14)
 
-1. Run `backend/prisma/migrations/20261214000000_admin_panel/migration.sql` in Neon's SQL editor
-   **before** deploying. Every signed-in request now reads the new columns.
-2. `cd backend && npx wrangler secret put ADMIN_EMAILS` → your email.
-3. Build the frontend and run `npx wrangler deploy`, then sign in with Google and open `/admin`.
+1. Applied `20261214000000_admin_panel` in Neon's SQL editor, as one transaction. Afterwards all 4
+   existing accounts were active with session version 0, so nobody was signed out.
+2. Set the `ADMIN_EMAILS` Cloudflare secret.
+3. Deployed and checked on learnopto.site:
+   - Google sign-in with the admin account landed on `/admin`, which showed live data.
+   - GitHub sign-in with a different account landed on `/dashboard`. That account saw the 404
+     page at `/admin` and got `404` from all 8 admin API routes, including the write actions.
+   - Signed-out requests to admin routes got `401`; cross-site writes got `403`.
+4. Fixed two things found while checking the live site:
+   - Pre-rendered pages (`/faq`, `/login`, topic pages…) answered with a 307 to a trailing-slash
+     URL, while their canonical and sitemap URLs have none. They are now served directly; every
+     sitemap URL returns 200.
+   - Chart captions said "1 searches".
