@@ -122,3 +122,15 @@ test("verifyResources drops a link that redirects to an unrelated page", async (
   );
   assert.deepEqual(kept.map((r) => r.url), ["https://pod.example.com/show/106/react-hooks"]);
 });
+
+test("verifyResources reports why each link was dropped", async () => {
+  const { fetchImpl } = fakeWeb({
+    "https://ok.example.com/": [200, { "content-type": "text/html" }, "<title>React hooks guide</title>"],
+  });
+  const reasons: string[] = [];
+  await verifyResources(
+    [resource("https://ok.example.com/", "documentation"), resource("https://gone.example.com/x", "documentation"), resource("http://127.0.0.1/", "documentation")],
+    { fetchImpl, checkDns: false, topic: "React hooks", onDrop: (url, reason) => reasons.push(`${url} ${reason}`) }
+  );
+  assert.deepEqual(reasons.sort(), ["http://127.0.0.1/ not a public address", "https://gone.example.com/x HTTP 404"]);
+});

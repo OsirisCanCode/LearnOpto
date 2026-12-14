@@ -203,6 +203,8 @@ type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 export type LinkCheckOptions = {
   /** What the user searched for; used to drop pages whose real title is about something else. */
   topic?: string;
+  /** Called once for each link that is dropped, with a short reason (for logs). */
+  onDrop?: (url: string, reason: string) => void;
   fetchImpl?: FetchLike;
   requestBudget?: number;
   /** Resolve hostnames and refuse private addresses. Defaults to on, except on Cloudflare Workers. */
@@ -376,14 +378,20 @@ export const verifyResources = async (
   const fits = (pageTitle: string | null, resource: GeneratedResource, finalUrl: string) =>
     !topic || isTitleRelevant(pageTitle, topic, resource.title, finalUrl);
 
-  const request = async (url: string, init: RequestInit): Promise<Response | null> => {
-    if (!budget.take()) return null;
+  const drop = (resource: GeneratedResource, reason: string): null => {
+    options.onDrop?.(resource.url, reason);
+    return null;
+  };
+
+  /** A response, or why there is none ("budget": out of requests; "timeout or network error"). */
+  const request = async (url: string, init: RequestInit): Promise<Response | string> => {
+    if (!budget.take()) return "budget";
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), LINK_CHECK_LIMITS.timeoutMs);
     try {
       return await fetchImpl(url, { ...init, signal: controller.signal });
     } catch {
-      return null;
+      return "timeout or network error";
     } finally {
       clearTimeout(timer);
     }
@@ -391,7 +399,7 @@ export const verifyResources = async (
 
   const checkYouTube = async (resource: GeneratedResource, oembedUrl: string): Promise<CheckedResource | null> => {
     const response = await request(oembedUrl, { headers: { Accept: "application/json" } });
-    if (!response) return null;
+    if (typeof response === "string") return drop(resource, response);
     // 401: the video exists but its owner turned off embedding. It still plays on YouTube.
     if (response.status === 401) {
       await discardBody(response);
@@ -399,12 +407,12 @@ export const verifyResources = async (
     }
     if (!response.ok) {
       await discardBody(response);
-      return null;
+      return drop(resource, `YouTube ${response.status}`);
     }
     const info = (await response.json().catch(() => null)) as Record<string, unknown> | null;
     const realTitle = cleanText(info?.title, 300);
     // A real video ID for an unrelated video is a common model mistake.
-    if (!fits(realTitle, resource, resource.url)) return null;
+    if (!fits(realTitle, resource, resource.url)) return drop(resource, `off-topic: ${realTitle}`);
     const thumbnail = cleanText(info?.thumbnail_url, 500);
     return {
       ...resource,
@@ -419,39 +427,41 @@ export const verifyResources = async (
     try {
       current = new URL(resource.url);
     } catch {
-      return null;
+      return drop(resource, "invalid URL");
     }
 
     for (let hop = 0; hop <= LINK_CHECK_LIMITS.maxRedirects; hop++) {
-      if (!(await isPublicHttpUrl(current, checkDns))) return null;
+      if (!(await isPublicHttpUrl(current, checkDns))) return drop(resource, "not a public address");
 
       const response = await request(current.toString(), { method: "GET", redirect: "manual", headers: BROWSER_HEADERS });
-      if (!response) return null;
+      if (typeof response === "string") return drop(resource, response);
 
       const { status } = response;
       if (status >= 300 && status < 400) {
         const location = response.headers.get("location");
         await discardBody(response);
-        if (!location) return null;
+        if (!location) return drop(resource, `${status} without a location`);
         try {
           current = new URL(location, current);
         } catch {
-          return null;
+          return drop(resource, "bad redirect");
         }
         continue;
       }
       if (!isReachableStatus(status)) {
         await discardBody(response);
-        return null;
+        return drop(resource, `HTTP ${status}`);
       }
       if (status === 429) {
         await discardBody(response);
         return { ...resource, author: null, thumbnail: null };
       }
       const pageTitle = await readPageTitle(response);
-      return fits(pageTitle, resource, current.toString()) ? { ...resource, author: null, thumbnail: null } : null;
+      return fits(pageTitle, resource, current.toString())
+        ? { ...resource, author: null, thumbnail: null }
+        : drop(resource, `off-topic: ${pageTitle}`);
     }
-    return null;
+    return drop(resource, "too many redirects");
   };
 
   const checked = await mapWithConcurrency(resources, LINK_CHECK_LIMITS.concurrency, (resource) => {

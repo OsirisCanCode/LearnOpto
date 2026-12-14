@@ -149,10 +149,16 @@ export const searchResources = async (req: AuthenticatedRequest, res: Response):
 
     // Drop links that don't exist (models invent plausible-looking URLs, especially YouTube IDs).
     // Gemini retries on other keys used requests from the same per-search limit, so check with fewer.
+    const dropped: string[] = [];
     let checkedResources: CheckedResource[] = await verifyResources(generatedResources, {
       topic,
       requestBudget: Math.max(10, LINK_CHECK_LIMITS.requestBudget - (geminiCalls - 1)),
+      onDrop: (url, reason) => dropped.push(`${url} -> ${reason.slice(0, 120)}`),
     });
+    // One line per search so link quality can be followed in the Worker logs (no user or topic in it).
+    console.info(
+      JSON.stringify({ linkCheck: { generated: generatedResources.length, kept: checkedResources.length, dropped } })
+    );
     if (checkedResources.length === 0) {
       // Every check failed, which usually means the checks themselves couldn't run. Show the first
       // few unverified rather than nothing.
