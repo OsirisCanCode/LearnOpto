@@ -46,7 +46,12 @@ export default function Index() {
   // A topic typed here runs as the first search on the dashboard, after sign-in if needed.
   const startWithTopic = (topic: string) => {
     const clean = topic.trim().slice(0, 200);
-    navigateTo(clean ? `/dashboard?q=${encodeURIComponent(clean)}` : appPath);
+    if (!clean) {
+      // Nothing typed: point at the box rather than leaving the page.
+      document.getElementById("hero-topic")?.focus();
+      return;
+    }
+    navigateTo(`/dashboard?q=${encodeURIComponent(clean)}`);
   };
 
   const websiteSchema = buildWebSiteSchema();
@@ -83,8 +88,8 @@ export default function Index() {
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-primary relative overflow-hidden font-inter">
       <SEOHead
-        title="LearnOpto — Fast, Smart & Focused Learning Engine"
-        description="LearnOpto is the ultimate personal learning operating system. Aggregate, summarize, roadmap, and master knowledge faster with AI."
+        title="LearnOpto — AI-Powered Learning Resource Engine"
+        description="LearnOpto is an AI-powered learning resource search engine. Find the best YouTube tutorials, podcasts, technical docs and courses on any topic, with every link checked."
         canonicalUrl="https://learnopto.site"
       />
       <JsonLd data={[websiteSchema, orgSchema, softwareSchema]} />
@@ -181,7 +186,7 @@ export default function Index() {
                     size="lg"
                     className="h-12 shrink-0 gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                   >
-                    {heroTopic.trim() ? "Find resources" : startLabel}
+                    Find resources
                     <ArrowRight className="h-4 w-4" />
                   </Button>
                 </div>
@@ -202,7 +207,7 @@ export default function Index() {
 
               <a
                 href="/about"
-                className="text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                className="inline-flex min-h-[32px] items-center px-2 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
               >
                 Meet the creator
               </a>
@@ -508,39 +513,39 @@ export default function Index() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-xs text-muted-foreground">
             <div>
               <h4 className="font-bold text-foreground font-poppins mb-3">Popular Topics</h4>
-              <ul className="space-y-2">
-                <li><a href="/topics/react" className="hover:text-primary transition-colors">React 18 & Next.js</a></li>
-                <li><a href="/topics/python" className="hover:text-primary transition-colors">Python & Data Science</a></li>
-                <li><a href="/topics/system-design" className="hover:text-primary transition-colors">System Design</a></li>
-                <li><a href="/topics/machine-learning" className="hover:text-primary transition-colors">Machine Learning & AI</a></li>
+              <ul className="space-y-0.5">
+                <li><a href="/topics/react" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">React 18 & Next.js</a></li>
+                <li><a href="/topics/python" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Python & Data Science</a></li>
+                <li><a href="/topics/system-design" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">System Design</a></li>
+                <li><a href="/topics/machine-learning" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Machine Learning & AI</a></li>
               </ul>
             </div>
             <div>
               <h4 className="font-bold text-foreground font-poppins mb-3">Learning Roadmaps</h4>
-              <ul className="space-y-2">
-                <li><a href="/roadmaps/frontend-development" className="hover:text-primary transition-colors">Frontend Developer</a></li>
-                <li><a href="/roadmaps/backend-development" className="hover:text-primary transition-colors">Backend Architecture</a></li>
-                <li><a href="/roadmaps/ai-engineering" className="hover:text-primary transition-colors">AI Engineer Roadmap</a></li>
+              <ul className="space-y-0.5">
+                <li><a href="/roadmaps/frontend-development" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Frontend Developer</a></li>
+                <li><a href="/roadmaps/backend-development" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Backend Architecture</a></li>
+                <li><a href="/roadmaps/ai-engineering" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">AI Engineer Roadmap</a></li>
               </ul>
             </div>
             <div>
               <h4 className="font-bold text-foreground font-poppins mb-3">Core Features</h4>
-              <ul className="space-y-2">
-                <li><a href="/features/ai-search" className="hover:text-primary transition-colors">AI Educational Search</a></li>
-                <li><a href="/features/personal-library" className="hover:text-primary transition-colors">Personal Library</a></li>
-                <li><a href="/features/roadmaps" className="hover:text-primary transition-colors">Interactive Roadmaps</a></li>
+              <ul className="space-y-0.5">
+                <li><a href="/features/ai-search" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">AI Educational Search</a></li>
+                <li><a href="/features/personal-library" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Personal Library</a></li>
+                <li><a href="/features/roadmaps" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Interactive Roadmaps</a></li>
               </ul>
             </div>
             <div>
               <h4 className="font-bold text-foreground font-poppins mb-3">Platform & Legal</h4>
-              <ul className="space-y-2">
-                <li><a href="/faq" className="hover:text-primary transition-colors font-semibold text-primary">Frequently Asked Questions (FAQ)</a></li>
-                <li><a href="/about" className="hover:text-primary transition-colors">About Creator</a></li>
-                <li><a href="/privacy" className="hover:text-primary transition-colors">Privacy Policy</a></li>
-                <li><a href="/terms" className="hover:text-primary transition-colors">Terms of Service</a></li>
-                <li><a href="/cookies" className="hover:text-primary transition-colors">Cookie Policy</a></li>
-                <li><a href="/settings" className="hover:text-primary transition-colors">Your data &amp; settings</a></li>
-                <li><a href="mailto:support@learnopto.site" className="hover:text-primary transition-colors">Contact</a></li>
+              <ul className="space-y-0.5">
+                <li><a href="/faq" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors font-semibold text-primary">Frequently Asked Questions (FAQ)</a></li>
+                <li><a href="/about" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">About Creator</a></li>
+                <li><a href="/privacy" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Privacy Policy</a></li>
+                <li><a href="/terms" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Terms of Service</a></li>
+                <li><a href="/cookies" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Cookie Policy</a></li>
+                <li><a href="/settings" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Your data &amp; settings</a></li>
+                <li><a href="mailto:support@learnopto.site" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Contact</a></li>
               </ul>
             </div>
           </div>

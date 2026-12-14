@@ -16,19 +16,19 @@ export const SiteFooter = ({ width = "max-w-6xl" }: { width?: string }) => (
       className={`${width} mx-auto flex flex-col-reverse items-center gap-3 text-xs text-muted-foreground sm:flex-row sm:justify-between`}
     >
       <p>© {new Date().getFullYear()} LearnOpto</p>
-      <nav aria-label="Legal and help" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+      <nav aria-label="Legal and help" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
         {LINKS.map((link) => (
           <a
             key={link.href}
             href={link.href}
-            className="rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[32px] items-center rounded-sm px-1 underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {link.label}
           </a>
         ))}
         <a
           href={`mailto:${SITE.supportEmail}`}
-          className="rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-[32px] items-center rounded-sm px-1 underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Contact
         </a>

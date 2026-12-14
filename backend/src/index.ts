@@ -105,4 +105,42 @@ app.use((error: unknown, _req: express.Request, res: express.Response, next: exp
 
 app.listen(PORT);
 
-export default httpServerHandler({ port: PORT });
+const apiHandler = httpServerHandler({ port: PORT });
+
+type AssetEnv = { ASSETS: { fetch: (request: Request) => Promise<Response> } };
+
+// Real page paths, written by the frontend build (scripts/prerender-seo.mjs). Loaded once per isolate.
+let knownPages: Set<string> | null = null;
+const loadKnownPages = async (env: AssetEnv, origin: string): Promise<Set<string>> => {
+  if (knownPages) return knownPages;
+  const res = await env.ASSETS.fetch(new Request(`${origin}/routes.json`));
+  knownPages = new Set(res.ok ? ((await res.json()) as string[]) : []);
+  return knownPages;
+};
+
+/**
+ * Pages are static assets; this only decides the status. A path that isn't a real page still gets the app
+ * (which shows "Page not found") but with HTTP 404, so search engines don't index it as a page.
+ */
+const servePage = async (request: Request, env: AssetEnv): Promise<Response> => {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+/g, "/").replace(/(.)\/$/, "$1");
+  const pages = await loadKnownPages(env, url.origin);
+  if (pages.size === 0 || pages.has(path)) return env.ASSETS.fetch(request);
+
+  const shell = await env.ASSETS.fetch(new Request(`${url.origin}/`, { headers: request.headers }));
+  const headers = new Headers(shell.headers);
+  headers.set("Cache-Control", "no-store");
+  headers.set("X-Robots-Tag", "noindex");
+  return new Response(request.method === "HEAD" ? null : shell.body, { status: 404, headers });
+};
+
+export default {
+  async fetch(request: Request, env: AssetEnv, ctx: ExecutionContext): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/health" || pathname.startsWith("/api/")) {
+      return (apiHandler as unknown as ExportedHandler<AssetEnv>).fetch!(request as never, env, ctx);
+    }
+    return servePage(request, env);
+  },
+};

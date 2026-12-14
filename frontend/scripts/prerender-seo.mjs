@@ -26,8 +26,8 @@ const SITE_URL = "https://learnopto.site";
 const routes = [
   {
     path: "/",
-    title: "LearnOpto — Fast, Smart & Focused Learning Engine",
-    description: "LearnOpto is the ultimate personal learning operating system. Aggregate, summarize, roadmap, and master knowledge faster with AI.",
+    title: "LearnOpto — AI-Powered Learning Resource Engine",
+    description: "LearnOpto is an AI-powered learning resource search engine. Find the best YouTube tutorials, podcasts, technical docs and courses on any topic, with every link checked.",
     canonical: SITE_URL,
     schema: [
       {
@@ -92,6 +92,12 @@ const routes = [
     title: "Terms of Service — LearnOpto",
     description: "LearnOpto Terms of Service. Acceptable use policies, API terms, and user guidelines for our AI-powered educational discovery platform.",
     canonical: `${SITE_URL}/terms`,
+  },
+  {
+    path: "/cookies",
+    title: "Cookie Policy — LearnOpto",
+    description: "Every cookie and browser storage item LearnOpto uses: two essential sign-in cookies, no analytics, no advertising.",
+    canonical: `${SITE_URL}/cookies`,
   },
   // Topic pages
   {
@@ -240,7 +246,12 @@ function generatePreRenderedHTML() {
     count++;
   }
 
-  console.log(`✅ Pre-rendered ${count} SEO pages in dist/`);
+  // Every real route, for the Worker to answer unknown paths with a 404 status.
+  const appOnlyRoutes = ["/dashboard", "/settings", "/admin", "/signup"];
+  const knownPaths = [...new Set([...routes.map((r) => r.path), ...appOnlyRoutes])].sort();
+  writeFileSync(resolve(DIST, "routes.json"), JSON.stringify(knownPaths), "utf-8");
+
+  console.log(`✅ Pre-rendered ${count} SEO pages in dist/ (${knownPaths.length} known routes)`);
 }
 
 function escapeHtml(str) {

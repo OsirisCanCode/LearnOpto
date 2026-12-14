@@ -1,36 +1,10 @@
-# Allow indexing for major search engines and AI agents
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: GPTBot
-Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: Applebot
-Allow: /
-
-User-agent: DuckDuckGo
-Allow: /
-
-User-agent: BraveBot
-Allow: /
-
+# Search engines and AI crawlers may index the public pages.
+# Signed-in areas and the API are private.
 User-agent: *
 Allow: /
-
-# Prevent crawling private authentication/dashboard states
-Disallow: /api/auth/
+Disallow: /api/
 Disallow: /dashboard
+Disallow: /settings
+Disallow: /admin
 
 Sitemap: https://learnopto.site/sitemap.xml

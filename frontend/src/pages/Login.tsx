@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { API_BASE_URL } from "@/lib/api";
 import { SiteFooter } from "@/components/SiteFooter";
+import { peekPendingSearch } from "@/lib/pendingSearch";
 
 type AuthState = "IDLE" | "AUTHENTICATING";
 
@@ -29,6 +30,7 @@ const readSignInError = (): string | null => {
 const Login = () => {
   const [authState, setAuthState] = useState<AuthState>("IDLE");
   const [signInError] = useState<string | null>(readSignInError);
+  const [pendingTopic] = useState<string | null>(peekPendingSearch);
 
   // Drop ?error / ?success from the address bar once read. Where a signed-in user goes next is
   // decided by GuestRoute (admins → /admin, everyone else → /dashboard).
@@ -186,6 +188,16 @@ const Login = () => {
                     <p className="text-xs sm:text-sm text-muted-foreground mb-8 leading-relaxed">
                       Build your personalized learning curriculum in seconds.
                     </p>
+
+                    {pendingTopic && !signInError && (
+                      <p
+                        role="status"
+                        className="w-full -mt-4 mb-6 rounded-xl border border-primary/25 bg-primary/[0.07] p-3 text-left text-xs leading-relaxed text-foreground"
+                      >
+                        Sign in to see resources for <strong className="font-semibold">“{pendingTopic}”</strong>. Your search runs as
+                        soon as you're in.
+                      </p>
+                    )}
 
                     {signInError && (
                       <div

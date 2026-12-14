@@ -14,6 +14,7 @@ import { RecommendationsPanel, recommendationsQueryKey } from "@/components/Reco
 import { AccountMenu } from "@/components/AccountMenu";
 import { takePendingSearch } from "@/lib/pendingSearch";
 import { SiteFooter } from "@/components/SiteFooter";
+import { ToastAction } from "@/components/ui/toast";
 
 type ResourceType = "youtube" | "podcast" | "documentation" | "course" | "video" | "article" | "audio" | "docs";
 
@@ -205,7 +206,8 @@ export default function Dashboard() {
     enabled: !!userProfile,
   });
 
-  const history = historyData?.history || [];
+  const [hiddenHistoryIds, setHiddenHistoryIds] = useState<Set<string>>(() => new Set());
+  const history = (historyData?.history || []).filter((item) => !hiddenHistoryIds.has(item.id));
 
   // Fetch Saved Resources
   const { data: savedResourcesData } = useQuery<{ resources: SavedResource[] }>({
@@ -410,6 +412,60 @@ export default function Dashboard() {
     searchMutation.mutate(topic);
   };
 
+  // Deleting a search waits a few seconds so it can be undone; the entry disappears at once.
+  const UNDO_MS = 5000;
+  const pendingDeletes = useRef(new Map<string, number>());
+  const requestDeleteHistory = (entry: SearchQuery) => {
+    if (pendingDeletes.current.has(entry.id)) return;
+    setHiddenHistoryIds((prev) => new Set(prev).add(entry.id));
+    if (activeFeedId === entry.id || currentSearchId === entry.id) {
+      setActiveFeedId(null);
+      setSearchResults(null);
+      setCurrentSearchId(null);
+      setCurrentSearchTopic(null);
+    }
+    const unhide = () =>
+      setHiddenHistoryIds((prev) => {
+        const next = new Set(prev);
+        next.delete(entry.id);
+        return next;
+      });
+    const timer = window.setTimeout(() => {
+      pendingDeletes.current.delete(entry.id);
+      deleteHistoryMutation.mutate(entry.id, { onSettled: unhide });
+    }, UNDO_MS);
+    pendingDeletes.current.set(entry.id, timer);
+    toast({
+      title: "Search deleted",
+      description: `“${entry.query}” and its results were removed.`,
+      duration: UNDO_MS,
+      action: (
+        <ToastAction
+          altText="Undo delete"
+          onClick={() => {
+            window.clearTimeout(timer);
+            pendingDeletes.current.delete(entry.id);
+            unhide();
+          }}
+        >
+          Undo
+        </ToastAction>
+      ),
+    });
+  };
+
+  // Leaving the page doesn't cancel a delete the user didn't undo.
+  useEffect(() => {
+    const pending = pendingDeletes.current;
+    return () => {
+      pending.forEach((timer, id) => {
+        window.clearTimeout(timer);
+        fetch(`${API_BASE_URL}/api/search/history/${id}`, { method: "DELETE", credentials: "include", keepalive: true }).catch(() => undefined);
+      });
+      pending.clear();
+    };
+  }, []);
+
   // "/" jumps to the search box from anywhere on the dashboard (unless you're typing somewhere).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -523,7 +579,7 @@ export default function Dashboard() {
         ? history[0] ?? null
         : null;
   const shownTopic = searchResults ? currentSearchTopic : shownHistoryEntry?.query ?? null;
-  const highlightedHistoryId = searchResults ? currentSearchId : shownHistoryEntry?.id ?? null;
+  const highlightedHistoryId = searchMutation.isPending ? null : searchResults ? currentSearchId : shownHistoryEntry?.id ?? null;
   const searchQuota = analyticsData?.searchQuota;
   const isNewLearner = !isLoadingHistory && history.length === 0 && !searchResults;
 
@@ -653,7 +709,7 @@ export default function Dashboard() {
                 {FILTERS.map((f) => {
                   const count = filterCounts[f.key] ?? 0;
                   const isActive = activeFilter === f.key;
-                  const isEmpty = count === 0 && f.key !== "all" && rawResources.length > 0;
+                  const isEmpty = count === 0 && f.key !== "all" && rawResources.length > 0 && !searchMutation.isPending;
                   return (
                     <button
                       key={f.key}
@@ -667,7 +723,7 @@ export default function Dashboard() {
                         }`}
                     >
                       {f.label}
-                      {rawResources.length > 0 && (
+                      {rawResources.length > 0 && !searchMutation.isPending && (
                         <span
                           className={`min-w-[1.25rem] rounded-md px-1 text-center text-[10px] font-semibold tabular-nums ${isActive ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}
                         >
@@ -824,7 +880,7 @@ export default function Dashboard() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        deleteHistoryMutation.mutate(query.id);
+                        requestDeleteHistory(query);
                       }}
                       title="Delete search entry"
                       aria-label={`Delete search "${query.query}"`}
@@ -999,7 +1055,7 @@ export default function Dashboard() {
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            deleteHistoryMutation.mutate(query.id);
+                            requestDeleteHistory(query);
                           }}
                           title="Delete search entry"
                           aria-label={`Delete search "${query.query}"`}
