@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { API_BASE_URL } from "@/lib/api";
+import { SiteFooter } from "@/components/SiteFooter";
 
 type AuthState = "IDLE" | "AUTHENTICATING";
 
@@ -268,17 +269,7 @@ const Login = () => {
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="w-full py-4 px-6 border-t border-border/40 bg-background">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-muted-foreground">
-          <p>© {new Date().getFullYear()} LearnOpto. All rights reserved.</p>
-          <div className="flex items-center gap-4">
-            <a href="/about" className="hover:text-foreground transition-colors">About Creator</a>
-            <a href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</a>
-            <a href="/terms" className="hover:text-foreground transition-colors">Terms of Service</a>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter width="max-w-6xl" />
     </div>
   );
 };

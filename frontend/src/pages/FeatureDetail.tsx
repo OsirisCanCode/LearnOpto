@@ -7,6 +7,7 @@ import NotFound from "./NotFound";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildSoftwareApplicationSchema, buildBreadcrumbSchema } from "@/components/seo/schemaHelpers";
+import { SiteFooter } from "@/components/SiteFooter";
 
 interface FeatureInfo {
   title: string;
@@ -23,11 +24,11 @@ const FEATURES: Record<string, FeatureInfo> = {
     description: "LearnOpto queries multiple authoritative educational platforms simultaneously, analyzing and ranking top video tutorials, technical documentation, podcasts, and structured courses into one distraction-free feed.",
     benefits: [
       "Combines videos, podcasts, documentation, and courses in a single unified view",
-      "Performs real-time automated HTTP HEAD checks to guarantee zero dead links",
+      "Checks every link before you see it, and drops pages that are gone or off-topic",
       "Eliminates clickbait thumbnails, ad noise, and low-quality algorithm recommendations",
       "Saves developers and self-taught learners 30–45 minutes of search time per topic",
     ],
-    howItWorks: "Our backend utilizes Gemini 2.5 Flash algorithms combined with custom DNS and network reachability checkers. Each topic is processed to return structured JSON resource cards with title, description, verified URL, source, and media type.",
+    howItWorks: "Gemini 2.5 Flash picks about 30 resources for your topic and ranks them by popularity. A link checker then confirms each one: YouTube links with YouTube itself, other pages by loading them and reading their title. What survives becomes your feed of cards with title, description, link, format and popularity.",
   },
   "personal-library": {
     title: "Personal Learning Library & Bookmarks",
@@ -171,17 +172,7 @@ function FeatureDetailContent({ feature, slug }: { feature: FeatureInfo; slug: s
         </motion.div>
       </main>
 
-      {/* Footer */}
-      <footer className="w-full py-4 px-6 border-t border-border/40 bg-background">
-        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-muted-foreground">
-          <p>© {new Date().getFullYear()} LearnOpto. All rights reserved.</p>
-          <div className="flex items-center gap-4">
-            <a href="/faq" className="hover:text-foreground transition-colors">FAQ</a>
-            <a href="/about" className="hover:text-foreground transition-colors">About Creator</a>
-            <a href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</a>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter width="max-w-4xl" />
     </div>
   );
 }

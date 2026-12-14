@@ -3,6 +3,7 @@ import { homePathFor, useAuth } from "./AuthContext";
 import { navigateTo } from "@/lib/navigation";
 import { Loader2 } from "lucide-react";
 import { hasPendingSearch, rememberPendingSearch } from "@/lib/pendingSearch";
+import { rememberReturnTo, takeReturnTo } from "@/lib/returnTo";
 
 const NotFound = lazy(() => import("@/pages/NotFound"));
 
@@ -32,6 +33,8 @@ export const ProtectedRoute = ({ children }: { children: ReactNode }) => {
     if (!isLoading && !isAuthenticated && stillOnOwnPage()) {
       // Keep a requested search (e.g. /dashboard?q=React from a topic page) across sign-in.
       rememberPendingSearch(new URLSearchParams(window.location.search).get("q"));
+      // Any other signed-in page (e.g. /settings) is where sign-in should bring them back.
+      if (window.location.pathname !== "/dashboard") rememberReturnTo(window.location.pathname + window.location.search);
       navigateTo(loginPath(isSuspended), { replace: true });
     }
   }, [isLoading, isAuthenticated, isSuspended, stillOnOwnPage]);
@@ -66,7 +69,8 @@ export const GuestRoute = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
       // A search started before sign-in runs on the dashboard, even for admins.
-      navigateTo(hasPendingSearch() ? "/dashboard" : homePathFor(user), { replace: true });
+      const returnTo = takeReturnTo();
+      navigateTo(hasPendingSearch() ? "/dashboard" : (returnTo ?? homePathFor(user)), { replace: true });
     }
   }, [isLoading, isAuthenticated, user]);
 

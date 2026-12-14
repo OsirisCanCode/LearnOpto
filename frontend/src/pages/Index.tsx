@@ -27,6 +27,8 @@ import { SEOHead } from "@/components/seo/SEOHead";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildWebSiteSchema, buildOrganizationSchema, buildSoftwareApplicationSchema } from "@/components/seo/schemaHelpers";
 
+const HERO_EXAMPLES = ["React hooks", "SQL joins", "System design"];
+
 export default function Index() {
   // Signed-in visitors go straight to their dashboard (or the admin panel) instead of sign-in.
   const { user, isAuthenticated } = useAuth();
@@ -39,6 +41,13 @@ export default function Index() {
   const ctaAnimation = useScrollAnimation();
 
   const [activeDemoTab, setActiveDemoTab] = useState<"all" | "video" | "docs">("all");
+  const [heroTopic, setHeroTopic] = useState("");
+
+  // A topic typed here runs as the first search on the dashboard, after sign-in if needed.
+  const startWithTopic = (topic: string) => {
+    const clean = topic.trim().slice(0, 200);
+    navigateTo(clean ? `/dashboard?q=${encodeURIComponent(clean)}` : appPath);
+  };
 
   const websiteSchema = buildWebSiteSchema();
   const orgSchema = buildOrganizationSchema();
@@ -118,17 +127,6 @@ export default function Index() {
       <main>
         <section className="container mx-auto px-4 sm:px-6 pt-28 pb-16 sm:pt-36 sm:pb-24 lg:pt-44 lg:pb-32">
           <div className="max-w-3xl mx-auto text-center space-y-6">
-            {/* Pill Badge */}
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.1 }}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-accent border border-primary/20 text-xs font-semibold text-accent-foreground shadow-sm"
-            >
-              <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-              <span>✨ Built for curious minds & fast learners</span>
-            </motion.div>
-
             {/* Headline */}
             <motion.h1
               initial={{ opacity: 0, y: 16 }}
@@ -147,7 +145,7 @@ export default function Index() {
               transition={{ duration: 0.5, delay: 0.3 }}
               className="text-base sm:text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed"
             >
-              Tell LearnOpto what you're trying to master today. We cut through the search noise to handpick the best YouTube videos, podcasts, technical docs, and courses — guaranteed live with zero dead links.
+              Tell LearnOpto what you're trying to master today. We cut through the search noise to pick the best YouTube videos, podcasts, docs and courses, and check every link before you see it.
             </motion.p>
 
             {/* CTA Buttons */}
@@ -155,25 +153,59 @@ export default function Index() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.4 }}
-              className="flex flex-col sm:flex-row justify-center items-center gap-3 pt-2"
+              className="flex flex-col items-center gap-5 pt-2"
             >
-              <Button
-                onClick={() => navigateTo(appPath)}
-                size="lg"
-                className="w-full sm:w-auto h-12 px-8 text-sm sm:text-base font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-md hover:shadow-lg rounded-xl transition-all flex items-center gap-2"
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  startWithTopic(heroTopic);
+                }}
+                className="w-full max-w-xl"
+                role="search"
+                aria-label="Find learning resources"
               >
-                {startLabel}
-                <ArrowRight className="w-4 h-4" />
-              </Button>
+                <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm transition-shadow focus-within:border-primary/50 focus-within:shadow-md sm:flex-row sm:items-center">
+                  <label htmlFor="hero-topic" className="sr-only">
+                    What do you want to learn?
+                  </label>
+                  <input
+                    id="hero-topic"
+                    value={heroTopic}
+                    onChange={(event) => setHeroTopic(event.target.value)}
+                    maxLength={200}
+                    placeholder="What do you want to learn? e.g. React hooks"
+                    className="h-12 min-w-0 flex-1 rounded-xl bg-transparent px-3 text-base text-foreground placeholder:text-muted-foreground/80 focus-visible:outline-none"
+                  />
+                  <Button
+                    type="submit"
+                    size="lg"
+                    className="h-12 shrink-0 gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                  >
+                    {heroTopic.trim() ? "Find resources" : startLabel}
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+                  <span>Try</span>
+                  {HERO_EXAMPLES.map((example) => (
+                    <button
+                      key={example}
+                      type="button"
+                      onClick={() => startWithTopic(example)}
+                      className="rounded-full border border-border bg-background px-3 py-1.5 font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {example}
+                    </button>
+                  ))}
+                </div>
+              </form>
 
-              <Button
-                onClick={() => navigateTo("/about")}
-                variant="outline"
-                size="lg"
-                className="w-full sm:w-auto h-12 px-6 text-sm font-medium border-border/80 text-foreground hover:bg-foreground hover:text-background hover:border-foreground rounded-xl transition-all duration-300"
+              <a
+                href="/about"
+                className="text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
               >
-                Meet the Creator
-              </Button>
+                Meet the creator
+              </a>
             </motion.div>
           </div>
 
@@ -273,10 +305,10 @@ export default function Index() {
           <div className="container mx-auto px-4 sm:px-6">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center max-w-4xl mx-auto">
               {[
-                { number: "100%", label: "Live & Verified Links" },
-                { number: "4 Formats", label: "Video, Audio, Docs & Courses" },
-                { number: "Instant", label: "AI Smart Curation" },
-                { number: "Free Forever", label: "No Paywalls or Ad Noise" },
+                { number: "Up to 30", label: "Picks per search" },
+                { number: "4 formats", label: "Video, audio, docs & courses" },
+                { number: "Every link", label: "Checked before you see it" },
+                { number: "Free", label: "No paywalls, no ads" },
               ].map((stat, i) => (
                 <div key={i} className="space-y-1">
                   <div className="text-2xl sm:text-3xl font-extrabold font-poppins text-primary">{stat.number}</div>
@@ -295,7 +327,6 @@ export default function Index() {
           }`}
         >
           <div className="text-center mb-14 max-w-2xl mx-auto space-y-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-primary">Why LearnOpto</span>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight font-poppins">
               Everything you need to master anything, stress-free
             </h2>
@@ -313,8 +344,8 @@ export default function Index() {
               },
               {
                 icon: ShieldCheck,
-                title: "Zero Dead Links",
-                desc: "Nothing ruins your study flow like a broken tutorial from 2014. Every link is verified live before it reaches your screen.",
+                title: "Links Checked First",
+                desc: "Nothing ruins your study flow like a broken tutorial. Every link is checked, and pages that are gone or off-topic are dropped before they reach your screen.",
               },
               {
                 icon: Bookmark,
@@ -359,7 +390,6 @@ export default function Index() {
           }`}
         >
           <div className="text-center mb-14 space-y-3 max-w-2xl mx-auto">
-            <span className="text-xs font-semibold uppercase tracking-wider text-primary">Simple Workflow</span>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight font-poppins">
               How LearnOpto works for you
             </h2>
@@ -508,6 +538,9 @@ export default function Index() {
                 <li><a href="/about" className="hover:text-primary transition-colors">About Creator</a></li>
                 <li><a href="/privacy" className="hover:text-primary transition-colors">Privacy Policy</a></li>
                 <li><a href="/terms" className="hover:text-primary transition-colors">Terms of Service</a></li>
+                <li><a href="/cookies" className="hover:text-primary transition-colors">Cookie Policy</a></li>
+                <li><a href="/settings" className="hover:text-primary transition-colors">Your data &amp; settings</a></li>
+                <li><a href="mailto:support@learnopto.site" className="hover:text-primary transition-colors">Contact</a></li>
               </ul>
             </div>
           </div>

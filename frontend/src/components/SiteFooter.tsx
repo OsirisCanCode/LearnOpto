@@ -1,0 +1,38 @@
+import { SITE } from "@/lib/site";
+
+const LINKS = [
+  { href: "/faq", label: "FAQ" },
+  { href: "/about", label: "About" },
+  { href: "/privacy", label: "Privacy" },
+  { href: "/terms", label: "Terms" },
+  { href: "/cookies", label: "Cookies" },
+  { href: "/settings", label: "Your data" },
+];
+
+/** The compact footer shared by every page except the landing page, which has its own sitemap footer. */
+export const SiteFooter = ({ width = "max-w-6xl" }: { width?: string }) => (
+  <footer className="mt-auto w-full border-t border-border/40 bg-background px-6 py-5">
+    <div
+      className={`${width} mx-auto flex flex-col-reverse items-center gap-3 text-xs text-muted-foreground sm:flex-row sm:justify-between`}
+    >
+      <p>© {new Date().getFullYear()} LearnOpto</p>
+      <nav aria-label="Legal and help" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+        {LINKS.map((link) => (
+          <a
+            key={link.href}
+            href={link.href}
+            className="rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {link.label}
+          </a>
+        ))}
+        <a
+          href={`mailto:${SITE.supportEmail}`}
+          className="rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Contact
+        </a>
+      </nav>
+    </div>
+  </footer>
+);

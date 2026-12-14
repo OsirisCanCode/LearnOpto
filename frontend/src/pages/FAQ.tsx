@@ -6,12 +6,13 @@ import { navigateTo, navigateBack } from "@/lib/navigation";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildFAQSchema, buildBreadcrumbSchema } from "@/components/seo/schemaHelpers";
+import { SiteFooter } from "@/components/SiteFooter";
 
 const FAQS = [
   {
     question: "What is LearnOpto and how does it work?",
     answer:
-      "LearnOpto is an AI-powered educational search and curation engine. When you search for any skill or topic, LearnOpto queries top learning databases, extracts verified tutorials, technical documentation, podcasts, and structured courses, checks every URL in real-time to guarantee live reachability, and organizes them into a clean, distraction-free study feed.",
+      "LearnOpto is an AI-powered educational search and curation engine. When you search for any skill or topic, LearnOpto queries top learning databases, extracts verified tutorials, technical documentation, podcasts, and structured courses, checks every link before showing it, and organizes them into a clean, distraction-free study feed.",
   },
   {
     question: "How is LearnOpto different from searching YouTube or Google directly?",
@@ -29,9 +30,9 @@ const FAQS = [
       "Yes! LearnOpto offers free access to AI resource curation, search history, format weighting, and personal library bookmarking.",
   },
   {
-    question: "How does LearnOpto verify zero dead links?",
+    question: "How does LearnOpto check links?",
     answer:
-      "Before presenting any resource in your learning feed, LearnOpto's backend performs automated HTTP HEAD requests and DNS safety checks to verify that every URL is active, reachable, and free from malware or broken redirections.",
+      "Before showing a result, LearnOpto opens every link. YouTube videos and playlists are confirmed with YouTube itself, which also gives us the real title and channel. Other pages must load and have a title that fits your topic. Links that are gone, private or about something else are dropped. A site can still change a page after we check it, so tell us if you find a broken one.",
   },
   {
     question: "Can I customize which media formats I receive?",
@@ -48,6 +49,11 @@ const FAQS = [
     answer:
       "LearnOpto supports 1-click sign-in with Google or GitHub (OAuth 2.0). There are no passwords to store or leak, and your session is kept in a secure, HTTP-only cookie.",
   },
+  {
+    question: "What does LearnOpto keep about me, and can I delete it?",
+    answer:
+      "Your Google or GitHub profile basics, your searches and their results, saved resources, links you open and your format preferences. In Settings you can download all of it as a file, clear your search history, or delete your account and everything in it. The Privacy Policy explains what each part is used for.",
+  },
 ];
 
 export default function FAQ() {
@@ -61,7 +67,7 @@ export default function FAQ() {
     <div className="min-h-screen flex flex-col justify-between bg-background text-foreground font-inter relative overflow-hidden">
       <SEOHead
         title="Frequently Asked Questions (FAQ) — LearnOpto AI Platform"
-        description="Find answers to common questions about LearnOpto's AI search engine, zero dead link verification, resource ranking algorithms, personal library bookmarking, and security."
+        description="Find answers to common questions about LearnOpto's AI search engine, link checking, resource ranking algorithms, personal library bookmarking, and security."
       />
       <JsonLd data={[faqSchema, breadcrumbSchema]} />
 
@@ -153,17 +159,7 @@ export default function FAQ() {
         </motion.div>
       </main>
 
-      {/* Footer */}
-      <footer className="w-full py-4 px-6 border-t border-border/40 bg-background">
-        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-muted-foreground">
-          <p>© {new Date().getFullYear()} LearnOpto. All rights reserved.</p>
-          <div className="flex items-center gap-4">
-            <a href="/about" className="hover:text-foreground transition-colors">About Creator</a>
-            <a href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</a>
-            <a href="/terms" className="hover:text-foreground transition-colors">Terms of Service</a>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter width="max-w-4xl" />
     </div>
   );
 }

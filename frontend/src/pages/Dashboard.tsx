@@ -13,6 +13,7 @@ import { API_BASE_URL, handleRejectedSession } from "@/lib/api";
 import { RecommendationsPanel, recommendationsQueryKey } from "@/components/RecommendationsPanel";
 import { AccountMenu } from "@/components/AccountMenu";
 import { takePendingSearch } from "@/lib/pendingSearch";
+import { SiteFooter } from "@/components/SiteFooter";
 
 type ResourceType = "youtube" | "podcast" | "documentation" | "course" | "video" | "article" | "audio" | "docs";
 
@@ -24,6 +25,9 @@ interface Resource {
   type: ResourceType;
   /** Why it ranks well, e.g. "2.2M views". Only search results have it. */
   popularity?: string | null;
+  /** Real channel name and thumbnail, filled in for YouTube results when the link was checked. */
+  author?: string | null;
+  thumbnail?: string | null;
 }
 
 interface SavedResource {
@@ -33,6 +37,7 @@ interface SavedResource {
   url: string;
   source: string;
   type: string;
+  thumbnail?: string | null;
   createdAt: string;
 }
 
@@ -124,6 +129,49 @@ const normalizeResourceType = (type: string): ResourceType => {
 };
 
 const STARTER_TOPICS = ["Python for beginners", "React fundamentals", "System design basics", "SQL joins", "Machine learning intro"];
+
+/** Skeleton grid while a search runs, with honest timing: elapsed seconds, not fake progress steps. */
+const SearchInProgress = ({ topic }: { topic: string }) => {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <div role="status" aria-live="polite">
+      <div className="mb-5 flex flex-col gap-1 rounded-2xl border border-primary/20 bg-primary/[0.05] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" aria-hidden />
+          <span className="min-w-0 break-words">
+            Searching for {topic ? <>“{topic}”</> : "resources"}
+          </span>
+        </p>
+        <p className="text-xs tabular-nums text-muted-foreground sm:text-right">
+          {seconds} s · {seconds < 40 ? "usually 20–40 s" : "almost there, a few sites are slow to answer"}
+        </p>
+      </div>
+      <p className="sr-only">Finding about 30 resources and checking every link. This usually takes 20 to 40 seconds.</p>
+      <div aria-hidden className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="overflow-hidden rounded-2xl border border-border/80 bg-card">
+            {i < 3 && <div className="aspect-video w-full animate-pulse bg-muted motion-reduce:animate-none" />}
+            <div className="space-y-3 p-5">
+              <div className="h-5 w-20 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />
+              <div className="h-5 w-11/12 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+              <div className="h-3.5 w-full animate-pulse rounded bg-muted/70 motion-reduce:animate-none" />
+              <div className="h-3.5 w-4/5 animate-pulse rounded bg-muted/70 motion-reduce:animate-none" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 text-center text-xs text-muted-foreground">
+        Finding about 30 videos, podcasts, docs and courses, then opening every link to make sure it's live and on topic.
+      </p>
+    </div>
+  );
+};
 
 export default function Dashboard() {
   const { toast } = useToast();
@@ -362,6 +410,20 @@ export default function Dashboard() {
     searchMutation.mutate(topic);
   };
 
+  // "/" jumps to the search box from anywhere on the dashboard (unless you're typing somewhere).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      event.preventDefault();
+      searchInputRef.current?.focus();
+      searchInputRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
   // Run a search requested via /dashboard?q=… (topic & roadmap pages) or carried over sign-in.
   const pendingSearchHandled = useRef(false);
   useEffect(() => {
@@ -439,6 +501,7 @@ export default function Dashboard() {
       url: r.url,
       type: normalizeResourceType(r.type),
       source: r.source,
+      thumbnail: r.thumbnail ?? null,
     }));
   } else {
     if (searchResults) {
@@ -465,16 +528,17 @@ export default function Dashboard() {
   const isNewLearner = !isLoadingHistory && history.length === 0 && !searchResults;
 
   // Filter resources by type
-  const filteredResources =
-    activeFilter === "all"
-      ? rawResources
-      : rawResources.filter((r) => {
-        if (activeFilter === "video") return r.type === "youtube" || r.type === "video";
-        if (activeFilter === "audio") return r.type === "podcast" || r.type === "audio";
-        if (activeFilter === "docs") return r.type === "documentation" || r.type === "docs" || r.type === "article";
-        if (activeFilter === "course") return r.type === "course";
-        return true;
-      });
+  const matchesFilter = (r: Resource, key: string) => {
+    if (key === "video") return r.type === "youtube" || r.type === "video";
+    if (key === "audio") return r.type === "podcast" || r.type === "audio";
+    if (key === "docs") return r.type === "documentation" || r.type === "docs" || r.type === "article";
+    if (key === "course") return r.type === "course";
+    return true;
+  };
+  const filterCounts = Object.fromEntries(
+    FILTERS.map((f) => [f.key, f.key === "all" ? rawResources.length : rawResources.filter((r) => matchesFilter(r, f.key)).length])
+  ) as Record<string, number>;
+  const filteredResources = activeFilter === "all" ? rawResources : rawResources.filter((r) => matchesFilter(r, activeFilter));
 
   return (
     <motion.div
@@ -524,9 +588,6 @@ export default function Dashboard() {
       {/* Hero / Search Section */}
       <div className="flex flex-col items-center pt-8 pb-6 sm:pt-10 sm:pb-8 px-4 text-center">
         <motion.div variants={sectionVariants} className="mb-6 flex flex-col items-center max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent text-accent-foreground text-xs font-medium border border-primary/20 mb-3 sm:mb-4">
-            <Sparkles className="w-3.5 h-3.5 text-primary" /> AI-Powered Resource Curation
-          </span>
           <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight font-poppins mb-3">
             Discover top learning resources
           </h1>
@@ -589,18 +650,33 @@ export default function Dashboard() {
 
               {/* Filters */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 touch-pan-x no-scrollbar">
-                {FILTERS.map((f) => (
-                  <button
-                    key={f.key}
-                    onClick={() => setActiveFilter(f.key)}
-                    className={`px-3.5 py-2 min-h-[40px] sm:min-h-[44px] rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${activeFilter === f.key
-                        ? "bg-primary/10 text-primary border border-primary/20 font-semibold"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                      }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
+                {FILTERS.map((f) => {
+                  const count = filterCounts[f.key] ?? 0;
+                  const isActive = activeFilter === f.key;
+                  const isEmpty = count === 0 && f.key !== "all" && rawResources.length > 0;
+                  return (
+                    <button
+                      key={f.key}
+                      onClick={() => setActiveFilter(f.key)}
+                      aria-pressed={isActive}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] sm:min-h-[44px] rounded-lg text-xs font-medium transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isActive
+                          ? "bg-primary/10 text-primary border border-primary/20 font-semibold"
+                          : isEmpty
+                            ? "text-muted-foreground/60 hover:bg-muted/50"
+                            : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                        }`}
+                    >
+                      {f.label}
+                      {rawResources.length > 0 && (
+                        <span
+                          className={`min-w-[1.25rem] rounded-md px-1 text-center text-[10px] font-semibold tabular-nums ${isActive ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -622,13 +698,7 @@ export default function Dashboard() {
 
             {/* Loading / Grid / Empty State */}
             {searchMutation.isPending ? (
-              <div className="p-8 sm:p-12 text-center border border-dashed border-border rounded-2xl bg-card">
-                <Loader2 className="w-7 h-7 text-primary animate-spin mx-auto mb-3" />
-                <p className="text-sm font-medium text-foreground">Searching for top learning resources...</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Finding about 30 YouTube videos, podcasts, docs and courses, and checking every link. This takes 20–40 seconds.
-                </p>
-              </div>
+              <SearchInProgress topic={searchMutation.variables ?? ""} />
             ) : filteredResources.length > 0 ? (
               <AnimatePresence mode="wait">
                 <motion.div
@@ -841,12 +911,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Footer */}
-      <footer className="w-full py-4 px-6 border-t border-border/40 bg-background mt-auto">
-        <div className="max-w-7xl mx-auto text-center text-xs text-muted-foreground">
-          <p>© {new Date().getFullYear()} LearnOpto. All rights reserved.</p>
-        </div>
-      </footer>
+      <SiteFooter width="max-w-7xl" />
 
       {/* Mobile Slide-Over Drawer for History & Stats (< lg screens) */}
       <AnimatePresence>

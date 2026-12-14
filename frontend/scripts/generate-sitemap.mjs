@@ -20,6 +20,7 @@ const staticRoutes = [
   { path: "/faq", changefreq: "weekly", priority: "0.9" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },
   { path: "/terms", changefreq: "yearly", priority: "0.3" },
+  { path: "/cookies", changefreq: "yearly", priority: "0.3" },
 ];
 
 const topicSlugs = [

@@ -39,6 +39,12 @@
     <priority>0.3</priority>
   </url>
   <url>
+    <loc>https://learnopto.site/cookies</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
     <loc>https://learnopto.site/features/ai-search</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>

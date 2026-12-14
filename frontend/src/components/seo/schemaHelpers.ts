@@ -63,7 +63,7 @@ export const buildSoftwareApplicationSchema = () => ({
   description: "LearnOpto is an AI-driven learning platform that aggregates YouTube tutorials, technical documentation, podcasts, and courses into personalized roadmaps with real-time URL reachability verification.",
   featureList: [
     "AI Multi-Source Curation across Videos, Podcasts, Docs & Courses",
-    "Zero Dead Link Guarantee with Real-Time Reachability Checks",
+    "Every Link Checked Before It's Shown",
     "Personalized Learning Library & Bookmarks",
     "Adaptable Media Preference Weighting",
     "Google & GitHub OAuth 2.0 Sign-in",
