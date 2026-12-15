@@ -96,6 +96,13 @@ export default function Index() {
           </a>
 
           <div className="flex items-center gap-3 sm:gap-4">
+            {/* No room beside the logo on phones; the footer has the same link. */}
+            <a
+              href="/about"
+              className="hidden min-h-[32px] items-center rounded-sm px-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+            >
+              About the creator
+            </a>
             <ThemeToggle />
             <Button
               onClick={() => navigateTo(startPath)}
@@ -429,8 +436,8 @@ export default function Index() {
             <div>
               <h4 className="font-bold text-foreground font-poppins mb-3">Platform & Legal</h4>
               <ul className="space-y-0.5">
+                <li><a href="/about" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">About the creator</a></li>
                 <li><a href="/faq" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors font-semibold text-primary">Frequently Asked Questions (FAQ)</a></li>
-                <li><a href="/about" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">About Creator</a></li>
                 <li><a href="/privacy" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Privacy Policy</a></li>
                 <li><a href="/terms" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Terms of Service</a></li>
                 <li><a href="/cookies" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Cookie Policy</a></li>
