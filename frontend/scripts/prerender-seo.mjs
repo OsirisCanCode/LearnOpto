@@ -37,11 +37,6 @@ const routes = [
         alternateName: "LearnOpto AI Study Assistant",
         url: SITE_URL,
         description: "AI-powered educational search platform that curates top YouTube videos, podcasts, technical documentation, and courses into structured study paths.",
-        potentialAction: {
-          "@type": "SearchAction",
-          target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/dashboard?q={search_term_string}` },
-          "query-input": "required name=search_term_string",
-        },
       },
       {
         "@context": "https://schema.org",

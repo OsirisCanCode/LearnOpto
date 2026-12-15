@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { navigateTo } from "@/lib/navigation";
-import { homePathFor, useAuth } from "@/components/auth/AuthContext";
+import { useAuth } from "@/components/auth/AuthContext";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
-  Search,
   BookOpen,
   Bookmark,
   ArrowRight,
@@ -11,48 +10,29 @@ import {
   Play,
   FileText,
   Headphones,
-  CheckCircle2,
   ShieldCheck,
-  Zap,
   Sliders,
   BarChart3,
   Lock,
-  Globe,
-  ExternalLink,
 } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/use-scroll-animation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildWebSiteSchema, buildOrganizationSchema, buildSoftwareApplicationSchema } from "@/components/seo/schemaHelpers";
 
-const HERO_EXAMPLES = ["React hooks", "SQL joins", "System design"];
-
 export default function Index() {
-  // Signed-in visitors go straight to their dashboard (or the admin panel) instead of sign-in.
-  const { user, isAuthenticated } = useAuth();
-  const appPath = isAuthenticated ? homePathFor(user) : "/login";
-  const appLabel = isAuthenticated ? (user?.isAdmin ? "Admin Panel" : "Open Dashboard") : "Sign In";
-  const startLabel = isAuthenticated ? (user?.isAdmin ? "Open Admin Panel" : "Go to My Dashboard") : "Start Learning Free";
+  // The page only describes the app and never mentions the visitor's role. Its one action leads to sign-in,
+  // or to the dashboard when already signed in.
+  const { isAuthenticated } = useAuth();
+  const startPath = isAuthenticated ? "/dashboard" : "/login";
   const featuresAnimation = useScrollAnimation();
   const howItWorksAnimation = useScrollAnimation();
   const demoAnimation = useScrollAnimation();
   const ctaAnimation = useScrollAnimation();
 
   const [activeDemoTab, setActiveDemoTab] = useState<"all" | "video" | "docs">("all");
-  const [heroTopic, setHeroTopic] = useState("");
-
-  // A topic typed here runs as the first search on the dashboard, after sign-in if needed.
-  const startWithTopic = (topic: string) => {
-    const clean = topic.trim().slice(0, 200);
-    if (!clean) {
-      // Nothing typed: point at the box rather than leaving the page.
-      document.getElementById("hero-topic")?.focus();
-      return;
-    }
-    navigateTo(`/dashboard?q=${encodeURIComponent(clean)}`);
-  };
 
   const websiteSchema = buildWebSiteSchema();
   const orgSchema = buildOrganizationSchema();
@@ -118,11 +98,11 @@ export default function Index() {
           <div className="flex items-center gap-3 sm:gap-4">
             <ThemeToggle />
             <Button
-              onClick={() => navigateTo(appPath)}
+              onClick={() => navigateTo(startPath)}
               size="sm"
               className="text-xs sm:text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm h-9 px-4 rounded-xl transition-all"
             >
-              {appLabel}
+              Start Learning
             </Button>
           </div>
         </div>
@@ -158,59 +138,20 @@ export default function Index() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.4 }}
-              className="flex flex-col items-center gap-5 pt-2"
+              className="flex flex-col items-center gap-3 pt-2"
             >
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  startWithTopic(heroTopic);
-                }}
-                className="w-full max-w-xl"
-                role="search"
-                aria-label="Find learning resources"
+              {/* Search is only for signed-in users, on the dashboard. This page just leads there. */}
+              <Button
+                onClick={() => navigateTo(startPath)}
+                size="lg"
+                className="h-12 gap-2 rounded-xl bg-primary px-8 text-base font-semibold text-primary-foreground shadow-md transition-all hover:bg-primary/90"
               >
-                <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm transition-shadow focus-within:border-primary/50 focus-within:shadow-md sm:flex-row sm:items-center">
-                  <label htmlFor="hero-topic" className="sr-only">
-                    What do you want to learn?
-                  </label>
-                  <input
-                    id="hero-topic"
-                    value={heroTopic}
-                    onChange={(event) => setHeroTopic(event.target.value)}
-                    maxLength={200}
-                    placeholder="What do you want to learn? e.g. React hooks"
-                    className="h-12 min-w-0 flex-1 rounded-xl bg-transparent px-3 text-base text-foreground placeholder:text-muted-foreground/80 focus-visible:outline-none"
-                  />
-                  <Button
-                    type="submit"
-                    size="lg"
-                    className="h-12 shrink-0 gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-                  >
-                    Find resources
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
-                  <span>Try</span>
-                  {HERO_EXAMPLES.map((example) => (
-                    <button
-                      key={example}
-                      type="button"
-                      onClick={() => startWithTopic(example)}
-                      className="rounded-full border border-border bg-background px-3 py-1.5 font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {example}
-                    </button>
-                  ))}
-                </div>
-              </form>
-
-              <a
-                href="/about"
-                className="inline-flex min-h-[32px] items-center px-2 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
-              >
-                Meet the creator
-              </a>
+                Start Learning
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+              {!isAuthenticated && (
+                <p className="text-sm text-muted-foreground">Free. Sign in with Google or GitHub.</p>
+              )}
             </motion.div>
           </div>
 
@@ -249,7 +190,7 @@ export default function Index() {
                 <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
                 <div className="w-3 h-3 rounded-full bg-green-500/80" />
                 <span className="text-xs font-mono text-muted-foreground ml-2 truncate">
-                  query: "Quantum Computing Fundamentals"
+                  Sample results
                 </span>
               </div>
 
@@ -404,8 +345,8 @@ export default function Index() {
             {[
               {
                 step: "01",
-                title: "Type your topic",
-                desc: "Search whatever you're curious about — from System Design and Quantum Physics to React or French Grammar.",
+                title: "Sign in and pick a topic",
+                desc: "Then search whatever you're curious about — from System Design and Quantum Physics to React or French Grammar.",
               },
               {
                 step: "02",
@@ -427,57 +368,6 @@ export default function Index() {
           </div>
         </section>
 
-        {/* ─── CREATOR HIGHLIGHT SECTION ─── */}
-        <section className="container mx-auto px-4 sm:px-6 py-16 border-t border-border/50">
-          <div className="max-w-4xl mx-auto bg-card border border-border/80 rounded-3xl p-8 sm:p-12 shadow-xl relative overflow-hidden">
-            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-8">
-              <div className="relative group shrink-0">
-                <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-primary/30 to-primary/10 blur-sm group-hover:opacity-100 transition-opacity" />
-                <img
-                  src="/creator.jpg"
-                  alt="Ronit Mexson - Creator of LearnOpto"
-                  className="relative w-28 h-28 sm:w-36 sm:h-36 rounded-2xl object-cover border-2 border-primary/30 shadow-md"
-                />
-              </div>
-
-              <div className="space-y-3.5 text-center sm:text-left flex-1">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent text-accent-foreground text-xs font-semibold border border-primary/20">
-                  <Sparkles className="w-3.5 h-3.5 text-primary" /> Meet the Creator
-                </span>
-
-                <h3 className="text-2xl sm:text-3xl font-bold tracking-tight font-poppins text-foreground">
-                  Ronit Mexson
-                </h3>
-
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  "I built LearnOpto because I got tired of wasting 45 minutes searching YouTube and Reddit just to find one good 10-minute tutorial. LearnOpto is designed to get you straight to the good stuff so you can spend less time searching and more time creating."
-                </p>
-
-                <div className="pt-2 flex flex-wrap justify-center sm:justify-start items-center gap-3">
-                  <a
-                    href="https://ronitmexson.netlify.app"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all"
-                  >
-                    <Globe className="w-4 h-4" />
-                    Visit Creator Portfolio
-                    <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-                  </a>
-
-                  <Button
-                    onClick={() => navigateTo("/about")}
-                    variant="outline"
-                    className="rounded-xl border-border text-xs sm:text-sm font-medium text-foreground hover:bg-foreground hover:text-background hover:border-foreground transition-all duration-300"
-                  >
-                    Read Full Story
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
         {/* ─── CTA BANNER ─── */}
         <section
           ref={ctaAnimation.ref}
@@ -496,11 +386,11 @@ export default function Index() {
               Skip the search fatigue. Jump straight into the best resources for your next goal.
             </p>
             <Button
-              onClick={() => navigateTo(appPath)}
+              onClick={() => navigateTo(startPath)}
               size="lg"
               className="h-12 px-8 text-base font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-md rounded-xl transition-all relative z-10"
             >
-              {startLabel}
+              Start Learning
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </div>

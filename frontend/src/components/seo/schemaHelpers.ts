@@ -13,14 +13,6 @@ export const buildWebSiteSchema = () => ({
     url: SITE_URL,
     logo: `${SITE_URL}/logo.svg`,
   },
-  potentialAction: {
-    "@type": "SearchAction",
-    target: {
-      "@type": "EntryPoint",
-      urlTemplate: `${SITE_URL}/dashboard?q={search_term_string}`,
-    },
-    "query-input": "required name=search_term_string",
-  },
 });
 
 export const buildOrganizationSchema = () => ({
