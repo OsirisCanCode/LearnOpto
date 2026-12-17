@@ -78,38 +78,6 @@ One Worker serves both the site and the API from the same origin, so the session
 | Email | Resend |
 | Quality | Node test runner, ESLint, GitHub Actions |
 
-## Run it locally
-
-You need Node.js 24, a Postgres database (local, or a Neon branch) and a Gemini API key from [Google AI Studio](https://aistudio.google.com/).
-
-```bash
-git clone https://github.com/ronitmexson2924/LearnOpto.git
-cd LearnOpto
-npm --prefix backend install
-npm --prefix frontend install
-```
-
-Copy `backend/.dev.vars.example` to `backend/.dev.vars` and fill it in. Each variable is explained in the file. Then create the schema and start both servers:
-
-```bash
-cd backend && npx prisma migrate deploy && npm run dev     # API on http://localhost:8787
-```
-
-```bash
-cd frontend && npm run dev                                 # app on http://localhost:8080
-```
-
-Run the checks the same way CI does:
-
-```bash
-npm --prefix backend run build && npm --prefix backend test
-```
-
-```bash
-npm --prefix frontend run lint && npm --prefix frontend run build
-```
-
-Deploying to Cloudflare is described in [docs/DEPLOY_CLOUDFLARE.md](docs/DEPLOY_CLOUDFLARE.md).
 
 ## API
 
