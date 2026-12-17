@@ -45,7 +45,7 @@ const routes = [
         url: SITE_URL,
         logo: `${SITE_URL}/logo.svg`,
         description: "LearnOpto is an AI-powered educational discovery engine eliminating search fatigue.",
-        founder: { "@type": "Person", name: "Ronit Mexson", url: "https://github.com/ronitmexson2924" },
+        founder: { "@type": "Person", name: "Ronit Mexson", url: "https://github.com/OsirisCanCode" },
       },
     ],
   },
@@ -60,6 +60,18 @@ const routes = [
     title: "Sample search: React hooks — LearnOpto",
     description: "See real LearnOpto results for “React hooks”: 22 hand-picked videos, podcasts, docs and courses, every link checked. No account needed.",
     canonical: `${SITE_URL}/sample`,
+  },
+  {
+    path: "/sample/docker",
+    title: "Best free resources to learn Docker: videos, docs & courses — LearnOpto",
+    description: "13 free Docker resources from a real LearnOpto search: YouTube tutorials, official docs and courses, ranked by popularity, every link checked.",
+    canonical: `${SITE_URL}/sample/docker`,
+  },
+  {
+    path: "/sample/kubernetes",
+    title: "Best free resources to learn Kubernetes: videos, docs & courses — LearnOpto",
+    description: "11 free Kubernetes resources from a real LearnOpto search: YouTube tutorials, official docs and courses, ranked by popularity, every link checked.",
+    canonical: `${SITE_URL}/sample/kubernetes`,
   },
   {
     path: "/faq",

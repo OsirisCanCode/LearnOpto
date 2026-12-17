@@ -1,0 +1,34 @@
+# LearnOpto
+
+> LearnOpto (https://learnopto.site) is a free search engine for learning resources. You type a topic and get up to 30 of the best free YouTube videos, podcasts, documentation pages and courses for it, ranked by popularity. An AI model (Google Gemini 2.5 Flash) picks the resources and LearnOpto checks every link before showing it, so results contain no dead or off-topic links.
+
+Key facts:
+- Free, no ads. Sign in with Google or GitHub to search; 25 searches per account per day.
+- Results cover four formats: video, podcast/audio, documentation, course. Videos can be played on the page.
+- Link checking: YouTube links are confirmed with YouTube's oEmbed endpoint (which returns 404 for videos that don't exist); every other page is fetched and its real title must match the topic.
+- Signed-in features: a saved library, search history, activity stats, format preferences, and "learn next" topic suggestions.
+- Privacy: users can download all their data, clear their history, sign out of every device, or delete their account.
+- Built by Ronit Mexson (https://github.com/OsirisCanCode). Source: https://github.com/OsirisCanCode/LearnOpto
+
+## Try it without an account
+
+- [Free resources to learn React hooks](https://learnopto.site/sample): a real LearnOpto search, 22 checked resources
+- [Free resources to learn Docker](https://learnopto.site/sample/docker): 13 checked resources
+- [Free resources to learn Kubernetes](https://learnopto.site/sample/kubernetes): 11 checked resources
+
+## Learn more
+
+- [How LearnOpto works (FAQ)](https://learnopto.site/faq)
+- [AI search with link checking](https://learnopto.site/features/ai-search)
+- [Personal library](https://learnopto.site/features/personal-library)
+- [About the creator](https://learnopto.site/about)
+- [Privacy policy](https://learnopto.site/privacy)
+
+## Topics and roadmaps
+
+- [React](https://learnopto.site/topics/react), [Python](https://learnopto.site/topics/python), [System design](https://learnopto.site/topics/system-design), [Machine learning](https://learnopto.site/topics/machine-learning), [Cloud computing](https://learnopto.site/topics/cloud-computing)
+- [Frontend roadmap](https://learnopto.site/roadmaps/frontend-development), [Backend roadmap](https://learnopto.site/roadmaps/backend-development), [AI engineering roadmap](https://learnopto.site/roadmaps/ai-engineering)
+
+## Optional
+
+- [Full text of every public page](https://learnopto.site/llms-full.txt)

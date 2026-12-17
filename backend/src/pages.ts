@@ -27,8 +27,12 @@ const CONDITIONAL_HEADERS = ["if-none-match", "if-modified-since", "if-match", "
 const appShell = async (url: URL, request: Request, env: AssetEnv, status: number, cacheControl: string, robots: string): Promise<Response> => {
   const headers = new Headers(request.headers);
   for (const name of CONDITIONAL_HEADERS) headers.delete(name);
-  const shell = await env.ASSETS.fetch(new Request(`${url.origin}/`, { headers }));
+  // app-shell.html is index.html without the home page's content, canonical or structured data
+  // (frontend/scripts/snapshot-pages.mjs). Older builds have only index.html.
+  let shell = await env.ASSETS.fetch(new Request(`${url.origin}/app-shell`, { headers }));
+  if (shell.status === 404) shell = await env.ASSETS.fetch(new Request(`${url.origin}/`, { headers }));
   const out = new Headers(shell.headers);
+  out.set("Content-Type", "text/html; charset=utf-8");
   out.delete("ETag");
   out.delete("Last-Modified");
   out.set("Cache-Control", cacheControl);

@@ -25,6 +25,21 @@ const FAQS = [
       "LearnOpto evaluates content using Gemini 2.5 AI algorithms combined with automated network reachability validation. Resources are scored based on topic relevance, domain authority, format clarity, and user format preferences.",
   },
   {
+    question: "Do I need an account to try LearnOpto?",
+    answer:
+      "No. You can see real results without signing in: the sample searches for React hooks, Docker and Kubernetes at learnopto.site/sample. To search your own topics, save resources and get learn-next suggestions, sign in with Google or GitHub. It's free.",
+  },
+  {
+    question: "Why use LearnOpto instead of asking an AI chatbot for learning resources?",
+    answer:
+      "AI chatbots often suggest links that don't exist or that lead to a different page. LearnOpto also uses AI (Google Gemini) to pick resources, but it checks every link before showing it: YouTube videos are confirmed with YouTube itself, and other pages must load and match the topic. You also get the results organized by format and saved to your library.",
+  },
+  {
+    question: "How many searches can I do on LearnOpto?",
+    answer:
+      "Each account can run 25 searches a day. The count resets at midnight UTC, and a search that fails at the AI step doesn't count against it.",
+  },
+  {
     question: "Is LearnOpto free to use?",
     answer:
       "Yes! LearnOpto offers free access to AI resource curation, search history, format weighting, and personal library bookmarking.",

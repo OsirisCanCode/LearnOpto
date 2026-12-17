@@ -17,6 +17,10 @@
         if (typeof window.$RefreshSig$ === 'undefined') {
           window.$RefreshSig$ = function() { return function(type) { return type; }; };
         }
+        // Apply the saved theme before the pre-rendered content paints (no light/dark flash).
+        try {
+          document.documentElement.classList.add(localStorage.getItem('theme') === 'dark' ? 'dark' : 'light');
+        } catch (e) {}
       }
     </script>
     <link rel="manifest" href="/site.webmanifest">

@@ -2,7 +2,7 @@
 
 [![Live site](https://img.shields.io/badge/live-learnopto.site-21ca7d)](https://learnopto.site)
 [![Try a sample search](https://img.shields.io/badge/no%20sign--in-sample%20search-21ca7d)](https://learnopto.site/sample)
-[![CI](https://github.com/ronitmexson2924/LearnOpto/actions/workflows/ci.yml/badge.svg)](https://github.com/ronitmexson2924/LearnOpto/actions/workflows/ci.yml)
+[![CI](https://github.com/OsirisCanCode/LearnOpto/actions/workflows/ci.yml/badge.svg)](https://github.com/OsirisCanCode/LearnOpto/actions/workflows/ci.yml)
 
 Type a topic, get up to 30 of the best free resources for it (YouTube videos, podcasts, documentation and courses) ranked by popularity. AI picks them, and LearnOpto checks every link before you see it.
 
@@ -97,4 +97,4 @@ One Worker serves both the site and the API from the same origin, so the session
 
 ## Author
 
-Built by **Ronit Mexson**: [GitHub](https://github.com/ronitmexson2924) · [About the creator](https://learnopto.site/about) · feedback to [support@learnopto.site](mailto:support@learnopto.site?subject=LearnOpto%20feedback)
+Built by **Ronit Mexson**: [GitHub](https://github.com/OsirisCanCode) · [About the creator](https://learnopto.site/about) · feedback to [support@learnopto.site](mailto:support@learnopto.site?subject=LearnOpto%20feedback)

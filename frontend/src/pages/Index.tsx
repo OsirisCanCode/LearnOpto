@@ -69,7 +69,7 @@ export default function Index() {
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-primary relative overflow-hidden font-inter">
       <SEOHead
-        title="LearnOpto — AI-Powered Learning Resource Engine"
+        title="LearnOpto: free AI search for the best tutorials, podcasts & courses"
         description="LearnOpto is an AI-powered learning resource search engine. Find the best YouTube tutorials, podcasts, technical docs and courses on any topic, with every link checked."
         canonicalUrl="https://learnopto.site"
       />

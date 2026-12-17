@@ -1,10 +1,13 @@
-# Search engines and AI crawlers may index the public pages.
-# Signed-in areas and the API are private.
+# Search engines and AI assistants (Googlebot, Bingbot, GPTBot, OAI-SearchBot, ChatGPT-User,
+# PerplexityBot, ClaudeBot, Claude-SearchBot, Applebot…) are welcome to read and cite the public pages.
+# A summary for AI tools is at /llms.txt. Signed-in areas and the API are private.
 User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /dashboard
 Disallow: /settings
 Disallow: /admin
+Disallow: /signup
+Disallow: /app-shell
 
 Sitemap: https://learnopto.site/sitemap.xml
