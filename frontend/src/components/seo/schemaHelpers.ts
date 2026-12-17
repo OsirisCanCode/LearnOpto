@@ -1,6 +1,6 @@
 export const SITE_URL = "https://learnopto.site";
-const CREATOR_URL = "https://github.com/ronitmexson2924";
-const SOURCE_URL = "https://github.com/ronitmexson2924/LearnOpto";
+const CREATOR_URL = "https://github.com/OsirisCanCode";
+const SOURCE_URL = "https://github.com/OsirisCanCode/LearnOpto";
 
 export const buildWebSiteSchema = () => ({
   "@context": "https://schema.org",
@@ -58,7 +58,7 @@ export const buildSoftwareApplicationSchema = () => ({
   author: {
     "@type": "Person",
     name: "Ronit Mexson",
-    url: "https://github.com/ronitmexson2924",
+    url: "https://github.com/OsirisCanCode",
   },
 });
 

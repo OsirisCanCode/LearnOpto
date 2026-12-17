@@ -8,7 +8,7 @@ Key facts:
 - Link checking: YouTube links are confirmed with YouTube's oEmbed endpoint (which returns 404 for videos that don't exist); every other page is fetched and its real title must match the topic.
 - Signed-in features: a saved library, search history, activity stats, format preferences, and "learn next" topic suggestions.
 - Privacy: users can download all their data, clear their history, sign out of every device, or delete their account.
-- Built by Ronit Mexson (https://github.com/ronitmexson2924). Source: https://github.com/ronitmexson2924/LearnOpto
+- Built by Ronit Mexson (https://github.com/OsirisCanCode). Source: https://github.com/OsirisCanCode/LearnOpto
 
 ## Try it without an account
 

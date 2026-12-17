@@ -5,8 +5,8 @@ export const SITE = {
   /** The person responsible for LearnOpto and for the personal data it processes. */
   operator: "Ronit Mexson",
   /** Where "About the creator" points visitors for more of the creator's work. */
-  creatorUrl: "https://github.com/ronitmexson2924",
-  sourceUrl: "https://github.com/ronitmexson2924/LearnOpto",
+  creatorUrl: "https://github.com/OsirisCanCode",
+  sourceUrl: "https://github.com/OsirisCanCode/LearnOpto",
   supportEmail: "support@learnopto.site",
   privacyEmail: "privacy@learnopto.site",
   /** Shown as "Last updated" on the Privacy Policy, Terms and Cookie Policy. */

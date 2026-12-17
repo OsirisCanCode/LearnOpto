@@ -45,7 +45,7 @@ const routes = [
         url: SITE_URL,
         logo: `${SITE_URL}/logo.svg`,
         description: "LearnOpto is an AI-powered educational discovery engine eliminating search fatigue.",
-        founder: { "@type": "Person", name: "Ronit Mexson", url: "https://github.com/ronitmexson2924" },
+        founder: { "@type": "Person", name: "Ronit Mexson", url: "https://github.com/OsirisCanCode" },
       },
     ],
   },
