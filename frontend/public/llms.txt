@@ -13,6 +13,7 @@ Key facts:
 ## Try it without an account
 
 - [Free resources to learn React hooks](https://learnopto.site/sample): a real LearnOpto search, 22 checked resources
+- [Free resources to learn Python](https://learnopto.site/sample/python): 23 checked resources
 - [Free resources to learn Docker](https://learnopto.site/sample/docker): 13 checked resources
 - [Free resources to learn Kubernetes](https://learnopto.site/sample/kubernetes): 11 checked resources
 
