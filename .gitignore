@@ -32,12 +32,21 @@ backend/src/generated/
 .wrangler
 .dev.vars
 
-# graphify: keep the graph and report, not the local cache or machine paths
-graphify-out/cache/
-graphify-out/.graphify_python
-graphify-out/.graphify_root
+# Local tooling output (code graph, design-check settings, Vite's dependency cache)
+graphify-out/
+.impeccable/
+.vite/
 
 # Local database files (dev SQLite copies can contain real user rows)
 *.db
 *.sqlite
 *.sqlite3
+
+# Local-only material: marketing assets, personal photos and videos, design mockups, working notes
+linkedin-kit/
+docs/*.HEIC
+docs/*.mp4
+docs/stitch_neo_brutalist_image_redesign/
+docs/BUG_REPORT*.md
+docs/JOURNEY_REVIEW.md
+DEPLOYMENT_REPORT.md

@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
-import { Sparkles, Code2, Cpu, Rocket, ArrowLeft, Globe, ExternalLink } from "lucide-react";
+import { Sparkles, Code2, Cpu, Rocket, ArrowLeft, Github, ExternalLink } from "lucide-react";
+import { SITE } from "@/lib/site";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { navigateBack } from "@/lib/navigation";
@@ -98,13 +99,13 @@ export default function AboutCreator() {
 
                 <div className="pt-2">
                   <a
-                    href="https://ronitmexson.netlify.app"
+                    href={SITE.creatorUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all"
                   >
-                    <Globe className="w-4 h-4" />
-                    Visit Creator Portfolio
+                    <Github className="w-4 h-4" />
+                    See my work on GitHub
                     <ExternalLink className="w-3.5 h-3.5 opacity-80" />
                   </a>
                 </div>

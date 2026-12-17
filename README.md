@@ -1,197 +1,132 @@
-# 🎓 LearnOpto — AI-Powered Smart Learning Hub
+# LearnOpto: AI learning resource search
+
+[![Live site](https://img.shields.io/badge/live-learnopto.site-21ca7d)](https://learnopto.site)
+[![Try a sample search](https://img.shields.io/badge/no%20sign--in-sample%20search-21ca7d)](https://learnopto.site/sample)
+[![CI](https://github.com/ronitmexson2924/LearnOpto/actions/workflows/ci.yml/badge.svg)](https://github.com/ronitmexson2924/LearnOpto/actions/workflows/ci.yml)
+
+Type a topic, get up to 30 of the best free resources for it (YouTube videos, podcasts, documentation and courses) ranked by popularity. AI picks them, and LearnOpto checks every link before you see it.
+
+**Live:** [learnopto.site](https://learnopto.site) · **No account?** See a [real sample search](https://learnopto.site/sample).
 
 <p align="center">
-  <img src="docs/images/Landing%20Page.png" alt="LearnOpto Hero Banner" width="100%" style="border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.12);" />
+  <img src="docs/images/results.png" alt="Results for “React hooks”: video, podcast, docs and course cards with format filters and search history" width="100%" />
 </p>
 
-<p align="center">
-  <strong>LearnOpto</strong> is an intelligent, personalized learning resource aggregator powered by Google Gemini AI. It instantly curates, validates, and prioritizes real-world learning materials — including YouTube videos, podcasts, articles, interactive courses, and official documentation.
-</p>
+## What it does
 
-<p align="center">
-  <a href="#-key-features">Key Features</a> •
-  <a href="#-ui-showcase">UI Showcase</a> •
-  <a href="#%EF%B8%8F-tech-stack">Tech Stack</a> •
-  <a href="#-getting-started">Getting Started</a> •
-  <a href="#-api-reference">API Reference</a>
-</p>
+- **One search, four formats.** Up to 30 resources per topic, filterable by video, audio, docs and course. Videos play on the page.
+- **No dead links.** Every AI-suggested link is verified before it's shown (see [how](#hard-problems-i-solved)).
+- **Your study desk.** Save resources to a personal library, revisit past searches, and see your activity.
+- **Learn next.** Topic suggestions based on what you've searched.
+- **Your data, your call.** Download everything stored about you, clear your history, sign out of all devices, or delete your account.
+- **Works on phones.** The whole app is responsive.
 
----
+| Saved library and history | Learn next |
+|---|---|
+| <img src="docs/images/library.png" alt="Saved library with search history and activity" /> | <img src="docs/images/recommendations.png" alt="Learn-next topic suggestions" /> |
 
-## 📸 UI Showcase
+| Settings and your data | On a phone |
+|---|---|
+| <img src="docs/images/your-data.png" alt="Settings page with data download, clear history and delete account" /> | <img src="docs/images/mobile.png" alt="Search and results on a phone" /> |
 
-### 🌐 Landing Page
-Discover trending topics, features, and seamless onboarding.
-<p align="center">
-  <img src="docs/images/Landing%20Page.png" alt="LearnOpto Landing Page" width="100%" style="border-radius: 8px;" />
-</p>
+## How it works
 
----
-
-### ⚡ AI Dashboard
-Search any subject, view live-validated resources, filter by media type, and track saved items.
-<p align="center">
-  <img src="docs/images/dashboard.png" alt="LearnOpto Dashboard" width="100%" style="border-radius: 8px;" />
-</p>
-
----
-
-### 🔐 Secure Authentication
-One-click sign-in with Google or GitHub (OAuth 2.0) and secure, HTTP-only JWT sessions — no passwords to store or leak.
-<p align="center">
-  <img src="docs/images/Log-in-page.png" alt="LearnOpto Login Page" width="100%" style="border-radius: 8px;" />
-</p>
-
----
-
-## ✨ Key Features
-
-- 🧠 **AI-Driven Resource Curation:** Generates tailored learning paths with real, live learning links powered by Google Gemini AI (`gemini-2.5-flash`).
-- ⚡ **Multi-Key API Rotation & Failover:** Automatic load distribution and failover across up to 10 Gemini API keys to guarantee uptime and avoid quota limits.
-- 🔗 **Real-Time Link Health Check:** Automatically verifies URLs via HEAD/GET requests before presenting them to users, filtering out dead links and hallucinations.
-- 🔑 **Passwordless OAuth 2.0 Sign-in:** One-click Google and GitHub sign-in; no passwords are stored.
-- 📊 **Learning Analytics & History:** Real-time metrics for searches, views, saved bookmarks, and custom media format preferences.
-- ☁️ **Serverless PostgreSQL Database:** Powered by Prisma ORM and hosted on Neon DB serverless SQL.
-- 🎨 **Neo-Brutalist & Modern UI:** Responsive interface crafted with React, Tailwind CSS, Framer Motion, and shadcn/ui.
-
----
-
-## 🛠️ Tech Stack
-
-### Frontend
-- **Framework:** [React 18](https://reactjs.org/) + [TypeScript](https://www.typescriptlang.org/) (built with [Vite](https://vitejs.dev/))
-- **Styling:** [Tailwind CSS](https://tailwindcss.com/), [Framer Motion](https://www.framer.com/motion/)
-- **UI Components:** [shadcn/ui](https://ui.shadcn.com/), [Radix UI](https://www.radix-ui.com/), [Lucide Icons](https://lucide.dev/)
-- **State & Data Fetching:** [TanStack React Query](https://tanstack.com/query/latest)
-
-### Backend
-- **Server Environment:** [Node.js](https://nodejs.org/) + [Express](https://expressjs.com/) with TypeScript
-- **Database & ORM:** [PostgreSQL](https://www.postgresql.org/) / [Neon Serverless DB](https://neon.tech/) via [Prisma ORM](https://www.prisma.io/)
-- **AI Engine:** [Google GenAI SDK](https://ai.google.dev/) (`gemini-2.5-flash`)
-- **Authentication:** Google & GitHub OAuth 2.0, JWT (`jsonwebtoken`) in an HTTP-only cookie
-- **Security:** Cloudflare Rate Limiting, Helmet security headers, CORS allow-list, request schema validation
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-- **Node.js** v18+ 
-- **npm** or **pnpm**
-- **PostgreSQL** instance (Local or [Neon Serverless DB](https://neon.tech))
-- **Gemini API Key(s)** from [Google AI Studio](https://aistudio.google.com/)
-
----
-
-### Installation & Setup
-
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/your-username/LearnOpto.git
-   cd LearnOpto
-   ```
-
-2. **Install Backend Dependencies:**
-   ```bash
-   cd backend
-   npm install
-   ```
-
-3. **Install Frontend Dependencies:**
-   ```bash
-   cd ../frontend
-   npm install
-   ```
-
----
-
-### Environment Configuration
-
-Create a `.env` file in the `backend/` directory:
-
-```env
-PORT=3000
-JWT_SECRET=your_jwt_secret_key
-FRONTEND_URL=http://localhost:8080
-
-# Neon Serverless / PostgreSQL Connection String
-DATABASE_URL="postgresql://user:password@ep-something.neon.tech/neondb?sslmode=require"
-
-# Gemini API Key Pool (Supports up to 10 keys for rotation)
-GEMINI_API_KEY_1=your_gemini_api_key_1
-GEMINI_API_KEY_2=your_gemini_api_key_2
-
-# Google OAuth Credentials
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
+```mermaid
+flowchart LR
+  B[Browser] -->|learnopto.site| W[Cloudflare Worker]
+  W -->|pages, JS, CSS| A[(Static assets<br/>React build)]
+  W -->|/api| E[Express API]
+  E -->|pick resources| G[Google Gemini 2.5 Flash]
+  E -->|check every link| L[YouTube oEmbed<br/>and the pages themselves]
+  E -->|Prisma| N[(Neon Postgres<br/>AWS us-east-2)]
+  E -->|sign-in alerts| R[Resend email]
+  B -->|OAuth| O[Google / GitHub]
 ```
 
----
+One Worker serves both the site and the API from the same origin, so the session cookie is first-party and no CORS is needed in production. The Worker is pinned to the database's region.
 
-### Database Migration
+## Hard problems I solved
 
-Push the database schema to your PostgreSQL / Neon DB instance:
+**AI models invent links.** Gemini sometimes returns URLs that look right but don't exist. Every result is checked before it's shown:
+- YouTube links go to YouTube's oEmbed endpoint, which (unlike the watch page) returns 404 for videos that don't exist, and gives the real title and channel.
+- Every other link is fetched, following up to 3 redirects, reading only up to the page's `<title>`.
+- A link can exist and still be wrong: some sites redirect an invented episode URL to a different episode. So the real title must match the topic, or the link is dropped.
+
+**Workers allow 50 outgoing requests per incoming request.** One search can return 30 links, and each Gemini call costs requests too. The link checker shares a fixed request budget, runs 6 checks at a time (the Workers connection limit), and costs one request per link in the common case.
+
+**Signed-in pages were slow from India.** The Worker ran near the visitor (Singapore) while the database was in Ohio, so each request crossed the world several times. Smart Placement never moved this low-traffic Worker, so it is pinned next to the database: signed-in requests went from up to 2.8 s to about 0.6 s.
+
+**Gemini quotas.** Up to 10 API keys rotate with automatic failover, and each user has a daily search limit (25) with a refund when the AI step fails.
+
+## Security
+
+- Sign-in only through Google or GitHub OAuth; no passwords are stored.
+- Sessions are signed JWTs in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie, checked against a per-user token version so they can be revoked ("sign out of all devices", suspension).
+- State-changing requests are only accepted from the site's own origin.
+- Rate limits per user and per IP (Cloudflare rate-limit bindings), Helmet security headers and a Content Security Policy.
+- Admin routes need a verified email on a server-side allow-list, and answer 404 to everyone else.
+- An email alert on every new sign-in.
+
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui, Radix UI, TanStack React Query, Framer Motion |
+| Backend | Node.js, Express, TypeScript, on Cloudflare Workers (`nodejs_compat`) |
+| Database | Neon Postgres, Prisma 7 |
+| AI | Google GenAI SDK, `gemini-2.5-flash` |
+| Email | Resend |
+| Quality | Node test runner, ESLint, GitHub Actions |
+
+## Run it locally
+
+You need Node.js 24, a Postgres database (local, or a Neon branch) and a Gemini API key from [Google AI Studio](https://aistudio.google.com/).
 
 ```bash
-cd backend
-npx prisma db push
+git clone https://github.com/ronitmexson2924/LearnOpto.git
+cd LearnOpto
+npm --prefix backend install
+npm --prefix frontend install
 ```
 
----
+Copy `backend/.dev.vars.example` to `backend/.dev.vars` and fill it in. Each variable is explained in the file. Then create the schema and start both servers:
 
-### Running the Application
-
-Open two terminal windows to run both servers concurrently:
-
-**1. Start the Backend API Server:**
 ```bash
-cd backend
-npm run dev
-# Server running at http://localhost:3000
+cd backend && npx prisma migrate deploy && npm run dev     # API on http://localhost:8787
 ```
 
-**2. Start the Frontend Client:**
 ```bash
-cd frontend
-npm run dev
-# Application running at http://localhost:8080
+cd frontend && npm run dev                                 # app on http://localhost:8080
 ```
 
----
+Run the checks the same way CI does:
 
-## 📡 API Reference
+```bash
+npm --prefix backend run build && npm --prefix backend test
+```
+
+```bash
+npm --prefix frontend run lint && npm --prefix frontend run build
+```
+
+Deploying to Cloudflare is described in [docs/DEPLOY_CLOUDFLARE.md](docs/DEPLOY_CLOUDFLARE.md).
+
+## API
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/auth/google/login` | Start Google sign-in (OAuth 2.0) |
-| `GET` | `/api/auth/github/login` | Start GitHub sign-in (OAuth 2.0) |
-| `POST` | `/api/auth/logout` | Terminate active user session |
-| `GET` | `/api/auth/me` | Retrieve current authenticated user profile |
-| `POST` | `/api/search` | Search and curate resources using Gemini AI |
-| `GET` | `/api/search/history` | Fetch user's search history |
-| `DELETE` | `/api/search/history/:id` | Delete a specific search query |
-| `GET` | `/api/resources/saved` | List all saved resources |
-| `POST` | `/api/resources/save` | Save a resource to personal library |
-| `DELETE` | `/api/resources/save/:id` | Remove a resource from saved library |
-| `GET` | `/api/user/analytics` | Retrieve learning analytics metrics |
-| `POST` | `/api/user/preferences` | Update resource media format preferences |
-| `GET` | `/api/recommendations` | Personalised topic and resource recommendations |
-| `POST` | `/api/auth/logout-all` | Sign out of every device (revokes all sessions) |
-| `DELETE` | `/api/user/account` | Permanently delete your account (`{"confirm":"DELETE"}`) |
-| `GET` | `/api/admin/overview` | Admin: usage KPIs, 30-day charts, top topics |
-| `GET` | `/api/admin/users` | Admin: search, sort and page through users |
-| `GET` | `/api/admin/users/:id` | Admin: one user's details and recent activity |
-| `POST` | `/api/admin/users/:id/suspend` | Admin: suspend or reactivate (`{"suspend":true}`) |
-| `POST` | `/api/admin/users/:id/sign-out` | Admin: end all of a user's sessions |
-| `POST` | `/api/admin/users/:id/reset-quota` | Admin: reset today's search quota |
-| `DELETE` | `/api/admin/users/:id` | Admin: delete a user (`{"confirmEmail":"…"}`) |
-| `GET` | `/api/admin/audit-log` | Admin: log of every admin action |
-| `GET` | `/api/admin/system` | Admin: database and integration health |
+| `GET` | `/api/auth/google/login`, `/api/auth/github/login` | Start sign-in |
+| `GET` | `/api/auth/me` | The signed-in user, or `null` |
+| `POST` | `/api/auth/logout`, `/api/auth/logout-all` | Sign out here, or on every device |
+| `POST` | `/api/search` | Find and check resources for a topic |
+| `GET` / `DELETE` | `/api/search/history`, `/api/search/history/:id` | Search history |
+| `GET` / `POST` / `DELETE` | `/api/resources/saved`, `/api/resources/save`, `/api/resources/save/:id` | Saved library |
+| `GET` | `/api/user/analytics` | Activity stats and today's search quota |
+| `POST` | `/api/user/preferences` | Preferred formats |
+| `GET` | `/api/recommendations` | Learn-next topics and related resources |
+| `DELETE` | `/api/user/account` | Delete the account (`{"confirm":"DELETE"}`) |
+| | `/api/admin/*` | Admin panel (overview, users, audit log, system health) |
 
-Admin routes answer `404` to anyone whose verified sign-in email isn't in the `ADMIN_EMAILS` secret.
+## Author
 
----
-
-## 📄 License
-
-This project is open-source and licensed under the [ISC License](LICENSE).
+Built by **Ronit Mexson**: [GitHub](https://github.com/ronitmexson2924) · [About the creator](https://learnopto.site/about) · feedback to [support@learnopto.site](mailto:support@learnopto.site?subject=LearnOpto%20feedback)
