@@ -19,6 +19,7 @@ const staticRoutes = [
   { path: "/about", changefreq: "monthly", priority: "0.8" },
   { path: "/faq", changefreq: "weekly", priority: "0.9" },
   { path: "/sample", changefreq: "monthly", priority: "0.8" },
+  { path: "/sample/python", changefreq: "monthly", priority: "0.7" },
   { path: "/sample/docker", changefreq: "monthly", priority: "0.7" },
   { path: "/sample/kubernetes", changefreq: "monthly", priority: "0.7" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },

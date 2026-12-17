@@ -13,6 +13,8 @@ import { SAMPLE_SEARCHES, samplePath } from "@/data/sampleSearch";
 // Real saved searches worth showing on each topic page.
 const SAMPLES_FOR_TOPIC: Record<string, string[]> = {
   react: ["react-hooks"],
+  python: ["python"],
+  "machine-learning": ["python"],
   "cloud-computing": ["docker", "kubernetes"],
   "system-design": ["docker", "kubernetes"],
 };

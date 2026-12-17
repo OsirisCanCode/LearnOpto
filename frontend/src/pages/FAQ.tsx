@@ -27,7 +27,7 @@ const FAQS = [
   {
     question: "Do I need an account to try LearnOpto?",
     answer:
-      "No. You can see real results without signing in: the sample searches for React hooks, Docker and Kubernetes at learnopto.site/sample. To search your own topics, save resources and get learn-next suggestions, sign in with Google or GitHub. It's free.",
+      "No. You can see real results without signing in: the sample searches for React hooks, Python, Docker and Kubernetes at learnopto.site/sample. To search your own topics, save resources and get learn-next suggestions, sign in with Google or GitHub. It's free.",
   },
   {
     question: "Why use LearnOpto instead of asking an AI chatbot for learning resources?",

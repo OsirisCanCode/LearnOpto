@@ -62,6 +62,12 @@ const routes = [
     canonical: `${SITE_URL}/sample`,
   },
   {
+    path: "/sample/python",
+    title: "Best free ways to learn Python — LearnOpto",
+    description: "23 free Python resources from a real LearnOpto search: YouTube tutorials, docs, podcasts and courses, every link checked. No account needed.",
+    canonical: `${SITE_URL}/sample/python`,
+  },
+  {
     path: "/sample/docker",
     title: "Best free resources to learn Docker: videos, docs & courses — LearnOpto",
     description: "13 free Docker resources from a real LearnOpto search: YouTube tutorials, official docs and courses, ranked by popularity, every link checked.",
