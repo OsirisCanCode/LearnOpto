@@ -7,7 +7,27 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { useAuth } from "@/components/auth/AuthContext";
 import { navigateTo } from "@/lib/navigation";
-import { SAMPLE_SEARCH } from "@/data/sampleSearch";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { buildBreadcrumbSchema, buildFAQSchema, buildItemListSchema, SITE_URL } from "@/components/seo/schemaHelpers";
+import { SAMPLE_SEARCHES, samplePath, type SampleResource, type SampleSearch as SampleSearchData } from "@/data/sampleSearch";
+import NotFound from "./NotFound";
+
+const TYPE_WORD: Record<SampleResource["type"], string> = {
+  video: "video",
+  podcast: "podcast episode",
+  documentation: "guide",
+  course: "course",
+};
+
+/** A one-paragraph answer built from the real results: the top pick of each format. */
+const quickAnswer = (search: SampleSearchData): string => {
+  const picks = (["video", "documentation", "course", "podcast"] as const)
+    .map((type) => search.resources.find((r) => r.type === type))
+    .filter((r): r is SampleResource => Boolean(r))
+    .map((r) => `the ${TYPE_WORD[r.type]} “${r.title}”${r.author ? ` by ${r.author}` : ""}${r.popularity && (r.type === "video" || r.type === "course") ? ` (${r.popularity})` : ""}`);
+  const list = picks.length > 1 ? `${picks.slice(0, -1).join(", ")} and ${picks.at(-1)}` : picks[0];
+  return `Good free places to start learning ${search.topic} are ${list}. These are the top picks of each format from a real LearnOpto search, and every link was checked when the search ran.`;
+};
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -20,11 +40,21 @@ const FILTERS = [
 type FilterKey = (typeof FILTERS)[number]["key"];
 
 /** A real search, saved, so visitors can see what LearnOpto returns without signing in. */
-export default function SampleSearch() {
+export default function SampleSearch({ slug }: { slug?: string }) {
+  const search = slug ? SAMPLE_SEARCHES.find((s) => s.slug === slug && s !== SAMPLE_SEARCHES[0]) : SAMPLE_SEARCHES[0];
+  if (!search) return <NotFound />;
+  return <SampleSearchPage key={search.slug} search={search} />;
+}
+
+function SampleSearchPage({ search }: { search: SampleSearchData }) {
   const { isAuthenticated } = useAuth();
   const startPath = isAuthenticated ? "/dashboard" : "/login";
   const [filter, setFilter] = useState<FilterKey>("all");
-  const { topic, searchedOn, resources } = SAMPLE_SEARCH;
+  const { topic, searchedOn, resources } = search;
+  const path = samplePath(search);
+  const answer = quickAnswer(search);
+  const others = SAMPLE_SEARCHES.filter((s) => s !== search);
+  const question = `What are the best free resources to learn ${topic}?`;
 
   const counts = useMemo(() => {
     const byType: Record<string, number> = { all: resources.length };
@@ -36,9 +66,20 @@ export default function SampleSearch() {
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground font-inter">
       <SEOHead
-        title={`Sample search: ${topic} — LearnOpto`}
-        description={`See real LearnOpto results for “${topic}”: ${resources.length} hand-picked videos, podcasts, docs and courses, every link checked. No account needed.`}
-        canonicalUrl="https://learnopto.site/sample"
+        title={`Best free ways to learn ${topic} — LearnOpto`}
+        description={`${resources.length} free ${topic} resources from a real LearnOpto search: YouTube tutorials, docs, podcasts and courses, every link checked. No account needed.`}
+        canonicalUrl={`${SITE_URL}${path}`}
+      />
+      <JsonLd
+        data={[
+          buildItemListSchema(`Free resources to learn ${topic}`, resources.map((r) => ({ name: r.title, url: r.url }))),
+          buildFAQSchema([{ question, answer }]),
+          buildBreadcrumbSchema([
+            { name: "Home", url: "/" },
+            { name: "Sample searches", url: "/sample" },
+            ...(path === "/sample" ? [] : [{ name: topic, url: path }]),
+          ]),
+        ]}
       />
 
       <header className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/80 backdrop-blur-md">
@@ -78,6 +119,11 @@ export default function SampleSearch() {
           </p>
         </div>
 
+        <section aria-labelledby="quick-answer" className="mt-8 max-w-3xl rounded-2xl border border-border/80 bg-card p-5 sm:p-6">
+          <h2 id="quick-answer" className="font-poppins text-base font-semibold">{question}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">{answer}</p>
+        </section>
+
         <div className="mt-8 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by format">
           {FILTERS.map(({ key, label }) => (
             <button
@@ -115,7 +161,24 @@ export default function SampleSearch() {
           ))}
         </div>
 
-        <section className="mt-14 rounded-3xl border border-border/80 bg-card p-8 text-center sm:p-12">
+        <nav aria-label="More sample searches" className="mt-14">
+          <h2 className="font-poppins text-xl font-bold tracking-tight">More sample searches</h2>
+          <ul className="mt-4 flex flex-wrap gap-3">
+            {others.map((s) => (
+              <li key={s.slug}>
+                <a
+                  href={samplePath(s)}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-medium transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {s.topic}
+                  <span className="text-xs text-muted-foreground">{s.resources.length} resources</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <section className="mt-10 rounded-3xl border border-border/80 bg-card p-8 text-center sm:p-12">
           <h2 className="font-poppins text-2xl font-bold tracking-tight sm:text-3xl">Search your own topic</h2>
           <p className="mx-auto mt-3 max-w-md text-sm text-muted-foreground sm:text-base">
             Sign in with Google or GitHub to search anything, save resources to your library and get “learn next” suggestions.

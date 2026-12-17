@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { resetKnownPages, servePage } from "../src/pages.ts";
 
 const SHELL = "<!doctype html><div id=root></div>";
+const HOME = "<!doctype html><div id=root data-prerendered><h1>Home</h1></div>";
 const FAQ = "<!doctype html><h1>FAQ</h1>";
 const ETAG = '"shell-v1"';
 
@@ -12,9 +13,9 @@ const env = {
     fetch: async (request: Request): Promise<Response> => {
       const { pathname } = new URL(request.url);
       if (pathname === "/routes.json") return Response.json(["/", "/faq", "/dashboard", "/settings"]);
-      const body = pathname === "/" ? SHELL : pathname === "/faq" ? FAQ : null;
+      const body = pathname === "/app-shell" ? SHELL : pathname === "/" ? HOME : pathname === "/faq" ? FAQ : null;
       if (body === null) return new Response("not found", { status: 404 });
-      const etag = pathname === "/" ? ETAG : '"faq-v1"';
+      const etag = pathname === "/app-shell" ? ETAG : pathname === "/" ? '"home-v1"' : '"faq-v1"';
       if (request.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers: { ETag: etag } });
       return new Response(body, { headers: { ETag: etag, "Content-Type": "text/html" } });
     },
@@ -45,6 +46,13 @@ test("an unknown path is a 404 with the full app, even on a repeat visit", async
   assert.equal(res.status, 404);
   assert.equal(await res.text(), SHELL);
   assert.equal(res.headers.get("Cache-Control"), "no-store");
+});
+
+test("signed-in pages get the empty shell, never the pre-rendered home page", async () => {
+  const res = await get("/dashboard");
+  const body = await res.text();
+  assert.equal(body, SHELL);
+  assert.ok(!body.includes("Home"));
 });
 
 test("a pre-rendered page still answers 304 for its own cached copy", async () => {

@@ -1,4 +1,6 @@
 export const SITE_URL = "https://learnopto.site";
+const CREATOR_URL = "https://github.com/ronitmexson2924";
+const SOURCE_URL = "https://github.com/ronitmexson2924/LearnOpto";
 
 export const buildWebSiteSchema = () => ({
   "@context": "https://schema.org",
@@ -25,14 +27,11 @@ export const buildOrganizationSchema = () => ({
   founder: {
     "@type": "Person",
     name: "Ronit Mexson",
-    url: "https://github.com/ronitmexson2924",
+    url: CREATOR_URL,
+    sameAs: [CREATOR_URL],
     jobTitle: "Founder & Lead Architect",
   },
-  sameAs: [
-    "https://github.com",
-    "https://twitter.com/LearnOpto",
-    "https://linkedin.com",
-  ],
+  sameAs: [CREATOR_URL, SOURCE_URL],
 });
 
 export const buildSoftwareApplicationSchema = () => ({
@@ -46,11 +45,6 @@ export const buildSoftwareApplicationSchema = () => ({
     price: "0",
     priceCurrency: "USD",
     availability: "https://schema.org/InStock",
-  },
-  aggregateRating: {
-    "@type": "AggregateRating",
-    ratingValue: "4.9",
-    ratingCount: "1280",
   },
   description: "LearnOpto is an AI-driven learning platform that aggregates YouTube tutorials, technical documentation, podcasts, and courses into personalized roadmaps with real-time URL reachability verification.",
   featureList: [
@@ -92,34 +86,50 @@ export const buildBreadcrumbSchema = (items: Array<{ name: string; url: string }
   })),
 });
 
-export const buildCourseSchema = (course: {
+/** A topic page: what it helps you learn. LearnOpto runs no courses and issues no certificates. */
+export const buildLearningResourceSchema = (resource: {
   name: string;
   description: string;
-  provider: string;
-  category: string;
   url: string;
+  teaches: string[];
+  category: string;
 }) => ({
   "@context": "https://schema.org",
-  "@type": "Course",
-  name: course.name,
-  description: course.description,
-  provider: {
-    "@type": "Organization",
-    name: course.provider,
-    sameAs: SITE_URL,
+  "@type": "LearningResource",
+  name: resource.name,
+  description: resource.description,
+  url: resource.url,
+  teaches: resource.teaches,
+  about: resource.category,
+  isAccessibleForFree: true,
+  inLanguage: "en",
+  provider: { "@type": "Organization", name: "LearnOpto", url: SITE_URL },
+});
+
+/** A list of real resources (the sample searches), in ranked order. */
+export const buildItemListSchema = (name: string, items: Array<{ name: string; url: string }>) => ({
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  name,
+  itemListOrder: "https://schema.org/ItemListOrderDescending",
+  numberOfItems: items.length,
+  itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, url: item.url })),
+});
+
+/** The About page: the person behind LearnOpto. */
+export const buildPersonSchema = () => ({
+  "@context": "https://schema.org",
+  "@type": "ProfilePage",
+  url: `${SITE_URL}/about`,
+  mainEntity: {
+    "@type": "Person",
+    name: "Ronit Mexson",
+    url: `${SITE_URL}/about`,
+    image: `${SITE_URL}/creator.jpg`,
+    jobTitle: "Creator of LearnOpto",
+    sameAs: [CREATOR_URL],
+    knowsAbout: ["Web development", "React", "TypeScript", "Cloudflare Workers", "Generative AI"],
   },
-  educationalCredentialAwarded: "Certificate of Completion",
-  hasCourseInstance: {
-    "@type": "CourseInstance",
-    courseMode: "Online",
-    courseWorkload: "PT10H",
-  },
-  offers: {
-    "@type": "Offer",
-    price: "0",
-    priceCurrency: "USD",
-  },
-  url: course.url,
 });
 
 export const buildHowToSchema = (howTo: {

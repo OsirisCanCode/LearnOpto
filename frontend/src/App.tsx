@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -29,6 +29,14 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const SampleSearch = lazy(() => import("./pages/SampleSearch"));
 
 const queryClient = new QueryClient();
+
+/** Tells main.tsx the first page has rendered, so it can replace the pre-rendered HTML before paint. */
+const FirstPageReady = () => {
+  useLayoutEffect(() => {
+    window.__learnoptoFirstPageReady?.();
+  }, []);
+  return null;
+};
 
 const PageLoader = () => (
   <div className="min-h-[50dvh] flex flex-col items-center justify-center p-6 text-center">
@@ -74,6 +82,7 @@ const renderPage = (path: string) => {
   }
   if (normalized === "/about") return <AboutCreator />;
   if (normalized === "/sample") return <SampleSearch />;
+  if (normalized.startsWith("/sample/")) return <SampleSearch slug={sanitizeSlug(normalized.replace("/sample/", ""))} />;
   if (normalized === "/faq") return <FAQ />;
   if (normalized === "/privacy") return <PrivacyPolicy />;
   if (normalized === "/terms") return <TermsOfService />;
@@ -172,7 +181,10 @@ const AnimatedRoutes = () => {
             mounts, the wrapper still commits and runs its enter animation instead of staying at
             opacity 0. */}
         <ErrorBoundary resetKey={normalizePath(path)}>
-          <Suspense fallback={<PageLoader />}>{renderPage(path)}</Suspense>
+          <Suspense fallback={<PageLoader />}>
+            {renderPage(path)}
+            <FirstPageReady />
+          </Suspense>
         </ErrorBoundary>
       </motion.div>
     </AnimatePresence>

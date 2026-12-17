@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { MotionGlobalConfig } from "framer-motion";
 import App from "./App.tsx";
 // Fonts are bundled and served from learnopto.site, so visitors' browsers never contact Google Fonts.
 import "@fontsource-variable/inter";
@@ -18,4 +19,26 @@ window.addEventListener("vite:preloadError", (event) => {
   window.location.reload();
 });
 
-createRoot(document.getElementById("root")!).render(<App />);
+// Public pages ship with their content already in the HTML (scripts/snapshot-pages.mjs), so search
+// engines, AI crawlers and slow phones see it before any JavaScript runs. React renders the app
+// into a hidden container and swaps it in once the first page is ready, so the content never
+// blanks or flashes, and entrance animations are skipped for that first, already visible page.
+const staticRoot = document.getElementById("root")!;
+let container = staticRoot;
+if (staticRoot.hasAttribute("data-prerendered")) {
+  container = document.createElement("div");
+  container.hidden = true;
+  staticRoot.after(container);
+  MotionGlobalConfig.skipAnimations = true;
+  window.__learnoptoFirstPageReady = () => {
+    window.__learnoptoFirstPageReady = undefined;
+    staticRoot.remove();
+    container.id = "root";
+    container.hidden = false;
+    requestAnimationFrame(() => {
+      MotionGlobalConfig.skipAnimations = false;
+    });
+  };
+}
+
+createRoot(container).render(<App />);

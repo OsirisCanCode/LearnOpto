@@ -7,7 +7,7 @@ import { navigateBack } from "@/lib/navigation";
 
 import { SEOHead } from "@/components/seo/SEOHead";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { buildOrganizationSchema } from "@/components/seo/schemaHelpers";
+import { buildOrganizationSchema, buildPersonSchema } from "@/components/seo/schemaHelpers";
 import { SiteFooter } from "@/components/SiteFooter";
 
 export default function AboutCreator() {
@@ -20,7 +20,7 @@ export default function AboutCreator() {
         description="Learn about Ronit Mexson, creator of LearnOpto. Built to solve search fatigue by organizing video courses, technical documentation, podcasts, and roadmaps with AI."
         canonicalUrl="https://learnopto.site/about"
       />
-      <JsonLd data={orgSchema} />
+      <JsonLd data={[buildPersonSchema(), orgSchema]} />
       {/* Background ambient lighting */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10">
         <div className="absolute -top-[20%] -right-[10%] w-[500px] h-[500px] rounded-full bg-primary/[0.04] blur-[120px]" />

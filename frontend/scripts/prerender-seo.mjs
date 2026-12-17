@@ -62,6 +62,18 @@ const routes = [
     canonical: `${SITE_URL}/sample`,
   },
   {
+    path: "/sample/docker",
+    title: "Best free resources to learn Docker: videos, docs & courses — LearnOpto",
+    description: "13 free Docker resources from a real LearnOpto search: YouTube tutorials, official docs and courses, ranked by popularity, every link checked.",
+    canonical: `${SITE_URL}/sample/docker`,
+  },
+  {
+    path: "/sample/kubernetes",
+    title: "Best free resources to learn Kubernetes: videos, docs & courses — LearnOpto",
+    description: "11 free Kubernetes resources from a real LearnOpto search: YouTube tutorials, official docs and courses, ranked by popularity, every link checked.",
+    canonical: `${SITE_URL}/sample/kubernetes`,
+  },
+  {
     path: "/faq",
     title: "Frequently Asked Questions (FAQ) — LearnOpto AI Platform",
     description: "Find answers to common questions about LearnOpto's AI search engine, zero dead link verification, resource ranking algorithms, personal library bookmarking, and security.",

@@ -6,8 +6,16 @@ import { navigateTo, navigateBack } from "@/lib/navigation";
 import NotFound from "./NotFound";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { buildCourseSchema, buildBreadcrumbSchema, buildFAQSchema } from "@/components/seo/schemaHelpers";
+import { buildLearningResourceSchema, buildBreadcrumbSchema, buildFAQSchema } from "@/components/seo/schemaHelpers";
 import { SiteFooter } from "@/components/SiteFooter";
+import { SAMPLE_SEARCHES, samplePath } from "@/data/sampleSearch";
+
+// Real saved searches worth showing on each topic page.
+const SAMPLES_FOR_TOPIC: Record<string, string[]> = {
+  react: ["react-hooks"],
+  "cloud-computing": ["docker", "kubernetes"],
+  "system-design": ["docker", "kubernetes"],
+};
 
 interface TopicData {
   slug: string;
@@ -164,17 +172,16 @@ export default function TopicDetail({ slug = "react" }: { slug?: string }) {
 }
 
 function TopicDetailContent({ topic }: { topic: TopicData }) {
-  const courseSchema = buildCourseSchema({
+  const courseSchema = buildLearningResourceSchema({
     name: topic.name,
     description: topic.description,
-    provider: "LearnOpto",
-    category: topic.category,
     url: `https://learnopto.site/topics/${topic.slug}`,
+    teaches: topic.learningObjectives,
+    category: topic.category,
   });
 
   const breadcrumbSchema = buildBreadcrumbSchema([
     { name: "Home", url: "/" },
-    { name: "Topics", url: "/" },
     { name: topic.name, url: `/topics/${topic.slug}` },
   ]);
 
@@ -183,7 +190,7 @@ function TopicDetailContent({ topic }: { topic: TopicData }) {
   return (
     <div className="min-h-screen flex flex-col justify-between bg-background text-foreground font-inter relative overflow-hidden">
       <SEOHead
-        title={`${topic.name} — AI-Curated Learning Path`}
+        title={`Learn ${topic.name} free — LearnOpto`}
         description={topic.description}
         canonicalUrl={`https://learnopto.site/topics/${topic.slug}`}
       />
@@ -253,6 +260,22 @@ function TopicDetailContent({ topic }: { topic: TopicData }) {
                 <ArrowRight className="w-4 h-4" />
               </Button>
             </div>
+            {(SAMPLES_FOR_TOPIC[topic.slug] ?? []).length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                No account? See real results:{" "}
+                {(SAMPLES_FOR_TOPIC[topic.slug] ?? [])
+                  .map((slug) => SAMPLE_SEARCHES.find((s) => s.slug === slug))
+                  .filter((s) => s !== undefined)
+                  .map((s, i, list) => (
+                    <span key={s.slug}>
+                      <a href={samplePath(s)} className="font-medium text-foreground underline underline-offset-4 hover:text-primary">
+                        free {s.topic} resources
+                      </a>
+                      {i < list.length - 1 ? ", " : "."}
+                    </span>
+                  ))}
+              </p>
+            )}
           </div>
 
           {/* Learning Objectives */}
