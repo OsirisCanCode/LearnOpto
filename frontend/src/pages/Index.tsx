@@ -177,7 +177,7 @@ export default function Index() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.55 }}
-            className="flex flex-wrap justify-center items-center gap-6 sm:gap-10 mt-12 sm:mt-16 text-muted-foreground/80"
+            className="flex flex-wrap justify-center items-center gap-6 sm:gap-10 mt-12 sm:mt-16 text-muted-foreground"
           >
             {[
               { icon: Play, label: "YouTube Tutorials" },
@@ -246,14 +246,14 @@ export default function Index() {
                           </span>
                           <Bookmark className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
                         </div>
-                        <h4 className="text-xs sm:text-sm font-bold text-foreground font-poppins mb-1 line-clamp-2">
+                        <p className="text-xs sm:text-sm font-bold text-foreground font-poppins mb-1 line-clamp-2">
                           {item.title}
-                        </h4>
+                        </p>
                         <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-3">
                           {item.desc}
                         </p>
                       </div>
-                      <span className="text-[10px] font-mono text-muted-foreground/80 mt-4 block">
+                      <span className="text-[11px] font-mono text-muted-foreground mt-4 block">
                         {item.source}
                       </span>
                     </div>
@@ -377,7 +377,7 @@ export default function Index() {
               },
             ].map(({ step, title, desc }) => (
               <div key={step} className="bg-card border border-border/80 rounded-3xl p-7 space-y-3">
-                <span className="text-3xl font-extrabold text-primary/30 font-poppins">{step}</span>
+                <span className="text-3xl font-extrabold text-primary font-poppins">{step}</span>
                 <h3 className="text-lg font-bold text-foreground font-poppins">{title}</h3>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{desc}</p>
               </div>
@@ -419,7 +419,7 @@ export default function Index() {
         <div className="container mx-auto px-4 sm:px-6 space-y-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-xs text-muted-foreground">
             <div>
-              <h4 className="font-bold text-foreground font-poppins mb-3">Popular Topics</h4>
+              <h2 className="text-xs font-bold text-foreground font-poppins mb-3">Popular Topics</h2>
               <ul className="space-y-0.5">
                 <li><a href="/topics/react" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">React 18 & Next.js</a></li>
                 <li><a href="/topics/python" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Python & Data Science</a></li>
@@ -428,7 +428,7 @@ export default function Index() {
               </ul>
             </div>
             <div>
-              <h4 className="font-bold text-foreground font-poppins mb-3">Learning Roadmaps</h4>
+              <h2 className="text-xs font-bold text-foreground font-poppins mb-3">Learning Roadmaps</h2>
               <ul className="space-y-0.5">
                 <li><a href="/roadmaps/frontend-development" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Frontend Developer</a></li>
                 <li><a href="/roadmaps/backend-development" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Backend Architecture</a></li>
@@ -436,7 +436,7 @@ export default function Index() {
               </ul>
             </div>
             <div>
-              <h4 className="font-bold text-foreground font-poppins mb-3">Core Features</h4>
+              <h2 className="text-xs font-bold text-foreground font-poppins mb-3">Core Features</h2>
               <ul className="space-y-0.5">
                 <li><a href="/sample" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Sample search (no sign-in)</a></li>
                 <li><a href="/features/ai-search" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">AI Educational Search</a></li>
@@ -445,7 +445,7 @@ export default function Index() {
               </ul>
             </div>
             <div>
-              <h4 className="font-bold text-foreground font-poppins mb-3">Platform & Legal</h4>
+              <h2 className="text-xs font-bold text-foreground font-poppins mb-3">Platform & Legal</h2>
               <ul className="space-y-0.5">
                 <li><a href="/about" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">About the creator</a></li>
                 <li><a href="/faq" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors font-semibold text-primary">Frequently Asked Questions (FAQ)</a></li>
