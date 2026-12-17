@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { navigateTo } from "@/lib/navigation";
 import { useAuth } from "@/components/auth/AuthContext";
+import { FEEDBACK_MAILTO } from "@/lib/site";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   BookOpen,
@@ -157,7 +158,16 @@ export default function Index() {
                 <ArrowRight className="h-4 w-4" />
               </Button>
               {!isAuthenticated && (
-                <p className="text-sm text-muted-foreground">Free. Sign in with Google or GitHub.</p>
+                <p className="text-sm text-muted-foreground">
+                  Free. Sign in with Google or GitHub, or{" "}
+                  <a
+                    href="/sample"
+                    className="rounded-sm font-medium text-foreground underline underline-offset-4 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    see a sample search
+                  </a>
+                  .
+                </p>
               )}
             </motion.div>
           </div>
@@ -428,6 +438,7 @@ export default function Index() {
             <div>
               <h4 className="font-bold text-foreground font-poppins mb-3">Core Features</h4>
               <ul className="space-y-0.5">
+                <li><a href="/sample" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Sample search (no sign-in)</a></li>
                 <li><a href="/features/ai-search" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">AI Educational Search</a></li>
                 <li><a href="/features/personal-library" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Personal Library</a></li>
                 <li><a href="/features/roadmaps" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Interactive Roadmaps</a></li>
@@ -442,6 +453,7 @@ export default function Index() {
                 <li><a href="/terms" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Terms of Service</a></li>
                 <li><a href="/cookies" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Cookie Policy</a></li>
                 <li><a href="/settings" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Your data &amp; settings</a></li>
+                <li><a href={FEEDBACK_MAILTO} className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Send feedback</a></li>
                 <li><a href="mailto:support@learnopto.site" className="inline-flex min-h-[32px] items-center hover:text-primary transition-colors">Contact</a></li>
               </ul>
             </div>

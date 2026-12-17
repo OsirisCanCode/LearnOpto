@@ -18,6 +18,7 @@ import resourceRoutes from "./routes/resourceRoutes";
 import userRoutes from "./routes/userRoutes";
 import recommendationRoutes from "./routes/recommendationRoutes";
 import adminRoutes from "./routes/adminRoutes";
+import { servePage, type AssetEnv } from "./pages";
 import { globalApiLimiter } from "./middleware/rateLimiters";
 import { appConfig } from "./config/security";
 import { prismaRequestScope } from "./lib/prisma";
@@ -106,52 +107,6 @@ app.use((error: unknown, _req: express.Request, res: express.Response, next: exp
 app.listen(PORT);
 
 const apiHandler = httpServerHandler({ port: PORT });
-
-type AssetEnv = { ASSETS: { fetch: (request: Request) => Promise<Response> } };
-
-// Real page paths, written by the frontend build (scripts/prerender-seo.mjs). Loaded once per isolate.
-let knownPages: Set<string> | null = null;
-const loadKnownPages = async (env: AssetEnv, origin: string): Promise<Set<string>> => {
-  if (knownPages) return knownPages;
-  const res = await env.ASSETS.fetch(new Request(`${origin}/routes.json`));
-  knownPages = new Set(res.ok ? ((await res.json()) as string[]) : []);
-  return knownPages;
-};
-
-const appShell = async (url: URL, request: Request, env: AssetEnv): Promise<Response> =>
-  env.ASSETS.fetch(new Request(`${url.origin}/`, { headers: request.headers }));
-
-/**
- * Pages are static assets; this only decides the status. A real page without its own pre-rendered file
- * (the signed-in pages) gets the app shell. A path that isn't a real page still gets the app (which shows
- * "Page not found") but with HTTP 404, so search engines don't index it as a page.
- */
-const servePage = async (request: Request, env: AssetEnv): Promise<Response> => {
-  const url = new URL(request.url);
-  // One address per page: /dashboard/ and //faq redirect to /dashboard and /faq.
-  const path = url.pathname.replace(/\/+/g, "/").replace(/(.)\/$/, "$1");
-  if (path !== url.pathname) {
-    return Response.redirect(`${url.origin}${path}${url.search}`, 301);
-  }
-
-  const pages = await loadKnownPages(env, url.origin);
-  if (pages.size === 0 || pages.has(path)) {
-    const page = await env.ASSETS.fetch(request);
-    if (page.status !== 404) return page;
-    const shell = await appShell(url, request, env);
-    const headers = new Headers(shell.headers);
-    headers.set("Cache-Control", "no-cache");
-    // Only the signed-in pages (/dashboard, /settings, /admin, /signup) have no pre-rendered file.
-    headers.set("X-Robots-Tag", "noindex, nofollow");
-    return new Response(request.method === "HEAD" ? null : shell.body, { status: 200, headers });
-  }
-
-  const shell = await appShell(url, request, env);
-  const headers = new Headers(shell.headers);
-  headers.set("Cache-Control", "no-store");
-  headers.set("X-Robots-Tag", "noindex");
-  return new Response(request.method === "HEAD" ? null : shell.body, { status: 404, headers });
-};
 
 export default {
   async fetch(request: Request, env: AssetEnv, ctx: ExecutionContext): Promise<Response> {

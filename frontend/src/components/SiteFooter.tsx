@@ -1,4 +1,4 @@
-import { SITE } from "@/lib/site";
+import { FEEDBACK_MAILTO, SITE } from "@/lib/site";
 
 const LINKS = [
   { href: "/faq", label: "FAQ" },
@@ -26,6 +26,12 @@ export const SiteFooter = ({ width = "max-w-6xl" }: { width?: string }) => (
             {link.label}
           </a>
         ))}
+        <a
+          href={FEEDBACK_MAILTO}
+          className="inline-flex min-h-[32px] items-center rounded-sm px-1 font-medium text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Send feedback
+        </a>
         <a
           href={`mailto:${SITE.supportEmail}`}
           className="inline-flex min-h-[32px] items-center rounded-sm px-1 underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

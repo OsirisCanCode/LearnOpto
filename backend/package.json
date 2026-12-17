@@ -9,7 +9,7 @@
     "dev": "prisma generate && wrangler dev",
     "deploy": "npm --prefix ../frontend run build && prisma generate && wrangler deploy",
     "migrate:deploy": "prisma migrate deploy",
-    "test": "node --test test/"
+    "test": "node --test \"test/*.test.ts\""
   },
   "dependencies": {
     "@google/genai": "^2.8.0",

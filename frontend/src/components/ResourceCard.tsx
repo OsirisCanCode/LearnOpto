@@ -29,6 +29,8 @@ export interface ResourceCardProps {
     savedId?: string;
   }) => void;
   onOpen?: () => void;
+  /** Count opens in the signed-in learner's stats. Off on public pages, where there is no learner. */
+  trackOpens?: boolean;
 }
 
 const typeColors: Record<string, string> = {
@@ -76,6 +78,7 @@ export const ResourceCard = ({
   savedId,
   onToggleSave,
   onOpen,
+  trackOpens = true,
 }: ResourceCardProps) => {
   const youtube = parseYouTube(url);
   const preview = youtube ? youTubeThumbnail(youtube, thumbnail) : null;
@@ -88,13 +91,13 @@ export const ResourceCard = ({
       return;
     }
     // The link itself opens the page (keeps middle-click, copy link, screen-reader semantics).
-    recordOpen(url);
+    if (trackOpens) recordOpen(url);
     onOpen?.();
   };
 
   const play = () => {
     setPlaying(true);
-    recordOpen(url);
+    if (trackOpens) recordOpen(url);
     onOpen?.();
   };
 

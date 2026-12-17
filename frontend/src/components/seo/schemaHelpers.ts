@@ -25,7 +25,7 @@ export const buildOrganizationSchema = () => ({
   founder: {
     "@type": "Person",
     name: "Ronit Mexson",
-    url: "https://ronitmexson.netlify.app",
+    url: "https://github.com/ronitmexson2924",
     jobTitle: "Founder & Lead Architect",
   },
   sameAs: [
@@ -64,7 +64,7 @@ export const buildSoftwareApplicationSchema = () => ({
   author: {
     "@type": "Person",
     name: "Ronit Mexson",
-    url: "https://ronitmexson.netlify.app",
+    url: "https://github.com/ronitmexson2924",
   },
 });
 

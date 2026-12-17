@@ -45,7 +45,7 @@ const routes = [
         url: SITE_URL,
         logo: `${SITE_URL}/logo.svg`,
         description: "LearnOpto is an AI-powered educational discovery engine eliminating search fatigue.",
-        founder: { "@type": "Person", name: "Ronit Mexson", url: "https://ronitmexson.netlify.app" },
+        founder: { "@type": "Person", name: "Ronit Mexson", url: "https://github.com/ronitmexson2924" },
       },
     ],
   },
@@ -54,6 +54,12 @@ const routes = [
     title: "About Ronit Mexson — Creator & Architect of LearnOpto",
     description: "Learn about Ronit Mexson, creator of LearnOpto. Built to solve search fatigue by organizing video courses, technical documentation, podcasts, and roadmaps with AI.",
     canonical: `${SITE_URL}/about`,
+  },
+  {
+    path: "/sample",
+    title: "Sample search: React hooks — LearnOpto",
+    description: "See real LearnOpto results for “React hooks”: 22 hand-picked videos, podcasts, docs and courses, every link checked. No account needed.",
+    canonical: `${SITE_URL}/sample`,
   },
   {
     path: "/faq",

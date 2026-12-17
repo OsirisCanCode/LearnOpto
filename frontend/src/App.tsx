@@ -26,6 +26,7 @@ const TopicDetail = lazy(() => import("./pages/TopicDetail"));
 const RoadmapDetail = lazy(() => import("./pages/RoadmapDetail"));
 const FeatureDetail = lazy(() => import("./pages/FeatureDetail"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const SampleSearch = lazy(() => import("./pages/SampleSearch"));
 
 const queryClient = new QueryClient();
 
@@ -72,6 +73,7 @@ const renderPage = (path: string) => {
     );
   }
   if (normalized === "/about") return <AboutCreator />;
+  if (normalized === "/sample") return <SampleSearch />;
   if (normalized === "/faq") return <FAQ />;
   if (normalized === "/privacy") return <PrivacyPolicy />;
   if (normalized === "/terms") return <TermsOfService />;
