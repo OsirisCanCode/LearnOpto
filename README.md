@@ -3,6 +3,7 @@
 [![Live site](https://img.shields.io/badge/live-learnopto.site-21ca7d)](https://learnopto.site)
 [![Try a sample search](https://img.shields.io/badge/no%20sign--in-sample%20search-21ca7d)](https://learnopto.site/sample)
 [![CI](https://github.com/OsirisCanCode/LearnOpto/actions/workflows/ci.yml/badge.svg)](https://github.com/OsirisCanCode/LearnOpto/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-21ca7d.svg)](LICENSE)
 
 Type a topic, get up to 30 of the best free resources for it (YouTube videos, podcasts, documentation and courses) ranked by popularity. AI picks them, and LearnOpto checks every link before you see it.
 
@@ -94,6 +95,10 @@ One Worker serves both the site and the API from the same origin, so the session
 | `GET` | `/api/recommendations` | Learn-next topics and related resources |
 | `DELETE` | `/api/user/account` | Delete the account (`{"confirm":"DELETE"}`) |
 | | `/api/admin/*` | Admin panel (overview, users, audit log, system health) |
+
+## Contributing & License
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for local development setup and guidelines, [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md). Licensed under the [MIT License](LICENSE).
 
 ## Author
 
