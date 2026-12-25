@@ -64,7 +64,7 @@ const routes = [
   {
     path: "/sample/python",
     title: "Best free ways to learn Python — LearnOpto",
-    description: "23 free Python resources from a real LearnOpto search: YouTube tutorials, docs, podcasts and courses, every link checked. No account needed.",
+    description: "24 free Python resources from a real LearnOpto search: YouTube tutorials, docs, podcasts and courses, every link checked. No account needed.",
     canonical: `${SITE_URL}/sample/python`,
   },
   {
@@ -76,7 +76,7 @@ const routes = [
   {
     path: "/sample/kubernetes",
     title: "Best free resources to learn Kubernetes: videos, docs & courses — LearnOpto",
-    description: "11 free Kubernetes resources from a real LearnOpto search: YouTube tutorials, official docs and courses, ranked by popularity, every link checked.",
+    description: "12 free Kubernetes resources from a real LearnOpto search: YouTube tutorials, official docs and courses, ranked by popularity, every link checked.",
     canonical: `${SITE_URL}/sample/kubernetes`,
   },
   {

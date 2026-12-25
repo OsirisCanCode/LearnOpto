@@ -7,15 +7,17 @@
 //   answers 200 even for videos that don't exist), it returns 404 for missing videos and playlists,
 //   and it gives the real title and channel, which replace whatever the model wrote.
 // - Every other link gets a GET request, following up to 3 redirects, and only the start of the page is
-//   read, up to its <title>.
+//   read, up to its <title>. When the fetched page title is meaningful, it replaces the AI's title.
 //
 // A link can exist and still be wrong: sites like syntax.fm redirect an invented episode URL to
-// whatever episode has that number. So the page's real title (or YouTube's) must share a word with
-// the topic, or two words with the title the model gave; otherwise the link is dropped.
+// whatever episode has that number, and shows like Talk Python serve any episode under a guessed
+// slug. So the page's real title must fit the topic, redirect slugs cannot drift to unrelated
+// episodes, and podcast episodes must match the claimed episode title rather than just the show
+// or broad language name; otherwise the link is dropped.
 
 import dns from "dns/promises";
 import net from "net";
-import type { GeneratedResource } from "./aiResources";
+import type { GeneratedResource, ResourceType } from "./aiResources";
 
 export type CheckedResource = GeneratedResource & {
   /** Channel name, from YouTube. */
@@ -265,11 +267,29 @@ export const significantWords = (text: string, exclude: ReadonlySet<string> = ne
 };
 
 const SOFT_404_TITLE = /\b(404|not found|page (?:does ?n[o']t|doesn't) exist|no longer available|page unavailable)\b/i;
+const GENERIC_PAGE_TITLE = /^(home|index|welcome|mooc\.fi courses|online courses\b)/i;
+const TITLE_SEPARATORS = [" | ", " – ", " — ", " - ", " · ", " :: "] as const;
 
 /** Lower-cased path without a trailing slash, or null for a bad URL. */
 const pathOf = (url: string): string | null => {
   try {
     return new URL(url).pathname.toLowerCase().replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+};
+
+/** Last descriptive slug segment of a URL path (ignoring bare numeric segments). */
+const lastSlugOf = (url: string): string | null => {
+  const path = pathOf(url);
+  if (!path) return null;
+  const parts = path.split("/").filter((part) => part.length > 0 && !/^\d+$/.test(part));
+  return parts.at(-1) ?? null;
+};
+
+const hostOf = (url: string): string | null => {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
   } catch {
     return null;
   }
@@ -290,10 +310,80 @@ const countShared = (a: ReadonlySet<string>, b: ReadonlySet<string>): number => 
   return shared;
 };
 
+const difference = (a: ReadonlySet<string>, b: ReadonlySet<string>): Set<string> => {
+  const result = new Set<string>();
+  for (const word of a) if (!b.has(word)) result.add(word);
+  return result;
+};
+
+const matchesSite = (part: string, site: ReadonlySet<string>): boolean => {
+  const partWords = significantWords(part);
+  if (countShared(partWords, site) > 0) return true;
+  const compactPart = part.toLowerCase().replace(/[^a-z0-9]/g, "");
+  for (const siteWord of site) {
+    if (siteWord.length >= 4 && compactPart.includes(siteWord)) return true;
+  }
+  return false;
+};
+
+/** Remove trailing site/show affixes ("| Talk Python To Me Podcast", "- Syntax #87") and leading prefixes ("PodRocket: "). */
+const stripSiteAffix = (title: string, site: ReadonlySet<string>): string => {
+  let own = title.trim();
+  let bestCut = -1;
+  let bestSepLen = 0;
+  for (const sep of TITLE_SEPARATORS) {
+    const idx = own.lastIndexOf(sep);
+    if (idx > bestCut) {
+      bestCut = idx;
+      bestSepLen = sep.length;
+    }
+  }
+  if (bestCut > 0) {
+    const before = own.slice(0, bestCut).trim();
+    const after = own.slice(bestCut + bestSepLen).trim();
+    if (before && matchesSite(after, site)) {
+      own = before;
+    }
+  }
+  const colon = own.indexOf(": ");
+  if (colon > 0) {
+    const prefix = own.slice(0, colon).trim();
+    const rest = own.slice(colon + 2).trim();
+    if (rest && matchesSite(prefix, site) && significantWords(rest, site).size >= 2) {
+      own = rest;
+    }
+  }
+  return own;
+};
+
+const isSiteOnlyLabel = (words: ReadonlySet<string>, site: ReadonlySet<string>): boolean => {
+  if (words.size === 0) return true;
+  const label = [...site].join("");
+  return Boolean(label) && label.includes([...words].join(""));
+};
+
+/**
+ * Whether a same-site redirect changed a descriptive URL slug into a completely different one
+ * (e.g. syntax.fm/show/243/hasty-treat-useeffect-gotchas -> .../hasty-treat-getting-buy-in-...).
+ */
+const hasRedirectedSlugDrift = (requestedUrl: string, finalUrl: string, site: ReadonlySet<string>): boolean => {
+  const reqHost = hostOf(requestedUrl);
+  const finalHost = hostOf(finalUrl);
+  if (!reqHost || !finalHost || reqHost !== finalHost) return false;
+  const reqSlug = lastSlugOf(requestedUrl);
+  const finalSlug = lastSlugOf(finalUrl);
+  if (!reqSlug || !finalSlug || reqSlug === finalSlug) return false;
+  const reqWords = significantWords(reqSlug.replace(/[-_]/g, " "), site);
+  const finalWords = significantWords(finalSlug.replace(/[-_]/g, " "), site);
+  if (reqWords.size < 2 || finalWords.size < 2) return false;
+  const shared = countShared(reqWords, finalWords);
+  return shared === 0 || (shared < reqWords.size && shared * 2 < finalWords.size);
+};
+
 /**
  * Whether a page's real title fits the search. Only pages that clearly say they are about something
- * else are dropped: a title too short to judge, a bare site name, or a site named after the topic
- * (react.dev for "React hooks") all pass.
+ * else are dropped: a title too short to judge, a bare site name, or (for non-podcasts) a site
+ * named after the topic (react.dev for "React hooks") pass.
  *
  * `url` is the address the page was finally served from, after redirects; `requestedUrl` the one the
  * model gave.
@@ -303,39 +393,68 @@ export const isTitleRelevant = (
   topic: string,
   claimedTitle: string,
   url: string,
-  requestedUrl: string = url
+  requestedUrl: string = url,
+  resourceType?: ResourceType | string
 ): boolean => {
   if (!pageTitle) return true;
   // A "soft 404": the site answers 200 but says the page isn't there.
   if (SOFT_404_TITLE.test(pageTitle)) return false;
+
   const topicWords = significantWords(topic);
   const site = hostWords(url);
-  if (countShared(site, topicWords) > 0) return true;
-  // Served at the very path the model gave (at most the host changed), and that path names the topic:
-  // it's the page that was meant, even if the site gives it a generic title ("Online Courses | Udemy").
-  const path = pathOf(url);
-  if (path && path === pathOf(requestedUrl)) {
-    const pathWords = significantWords(path.replace(/[/_.-]/g, " "));
-    if (countShared(pathWords, topicWords) > 0) return true;
+  const slugDrifted = hasRedirectedSlugDrift(requestedUrl, url, site);
+  const isPodcast = resourceType === "podcast";
+
+  const ownTitle = stripSiteAffix(pageTitle, site);
+  const page = significantWords(ownTitle, site);
+  if (page.size < 2 || isSiteOnlyLabel(page, site)) {
+    return !slugDrifted;
   }
 
-  // "Episode | chantastic.fm (previously React Podcast)": a trailing part that names the site
-  // describes the site, not this page.
-  let ownTitle = pageTitle;
-  const cut = pageTitle.lastIndexOf(" | ");
-  if (cut > 0 && countShared(significantWords(pageTitle.slice(cut + 3)), site) > 0) ownTitle = pageTitle.slice(0, cut);
+  const claimed = significantWords(stripSiteAffix(claimedTitle, site), site);
 
-  const page = significantWords(ownTitle, site);
-  if (page.size < 2) return true;
-  // "Front End Happy Hour Podcast" on frontendhappyhour.com: the title is just the site's name.
-  const label = [...site].join("");
-  if (label && label.includes([...page].join(""))) return true;
+  if (isPodcast) {
+    if (slugDrifted) return false;
+    const pageSpecific = difference(page, topicWords);
+    const claimedSpecific = difference(claimed, topicWords);
+    const totalShared = countShared(page, claimed);
+    if (pageSpecific.size === 0) {
+      return countShared(page, topicWords) > 0 && (totalShared >= 1 || claimedSpecific.size === 0);
+    }
+    if (claimedSpecific.size > 0) {
+      const specificShared = countShared(pageSpecific, claimedSpecific);
+      return specificShared >= 1 && (totalShared * 2 >= page.size || (specificShared >= 2 && totalShared * 2 >= claimed.size));
+    }
+    return pageSpecific.size < 2 && countShared(page, topicWords) > 0;
+  }
 
-  if (countShared(page, topicWords) > 0) return true;
-  // Otherwise the page must match the title we were promised, and not only by a shared show name
-  // ("Hooked on React - JS Party #57" is not "Jumping off the Edge into Chromium (JS Party #57)").
-  const shared = countShared(page, significantWords(claimedTitle, site));
+  if (!slugDrifted) {
+    if (countShared(site, topicWords) > 0) return true;
+    // Served at the very path the model gave (at most the host changed), and that path names the topic:
+    // it's the page that was meant, even if the site gives it a generic title ("Online Courses | Udemy").
+    const path = pathOf(url);
+    if (path && path === pathOf(requestedUrl)) {
+      const pathWords = significantWords(path.replace(/[/_.-]/g, " "));
+      if (countShared(pathWords, topicWords) > 0) return true;
+    }
+    if (countShared(page, topicWords) > 0) return true;
+  }
+
+  // Otherwise the page must match the title we were promised, and not only by a shared show name.
+  const shared = countShared(page, claimed);
   return shared >= 2 && shared * 2 >= page.size;
+};
+
+/** Prefer the fetched `<title>` when it describes the destination page better than the AI's guess. */
+export const resolveDisplayTitle = (pageTitle: string | null, claimedTitle: string, finalUrl: string): string => {
+  if (!pageTitle) return claimedTitle;
+  const trimmed = pageTitle.trim();
+  if (!trimmed || SOFT_404_TITLE.test(trimmed) || GENERIC_PAGE_TITLE.test(trimmed)) return claimedTitle;
+  const site = hostWords(finalUrl);
+  const ownTitle = stripSiteAffix(trimmed, site);
+  const page = significantWords(ownTitle, site);
+  if (page.size === 0 || isSiteOnlyLabel(page, site)) return claimedTitle;
+  return trimmed;
 };
 
 const decodeEntities = (text: string): string =>
@@ -403,7 +522,7 @@ export const verifyResources = async (
   const topic = options.topic?.trim() ?? "";
   // Without a topic there's nothing to judge relevance against.
   const fits = (pageTitle: string | null, resource: GeneratedResource, finalUrl: string) =>
-    !topic || isTitleRelevant(pageTitle, topic, resource.title, finalUrl, resource.url);
+    !topic || isTitleRelevant(pageTitle, topic, resource.title, finalUrl, resource.url, resource.type);
 
   const drop = (resource: GeneratedResource, reason: string): null => {
     options.onDrop?.(resource.url, reason);
@@ -484,8 +603,9 @@ export const verifyResources = async (
         return { ...resource, author: null, thumbnail: null };
       }
       const pageTitle = await readPageTitle(response);
-      return fits(pageTitle, resource, current.toString())
-        ? { ...resource, author: null, thumbnail: null }
+      const finalUrl = current.toString();
+      return fits(pageTitle, resource, finalUrl)
+        ? { ...resource, title: resolveDisplayTitle(pageTitle, resource.title, finalUrl), author: null, thumbnail: null }
         : drop(resource, `off-topic: ${pageTitle}`);
     }
     return drop(resource, "too many redirects");

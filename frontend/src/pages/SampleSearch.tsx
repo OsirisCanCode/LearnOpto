@@ -103,35 +103,29 @@ function SampleSearchPage({ search }: { search: SampleSearchData }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-10 sm:px-6 sm:pt-14">
-        <div className="max-w-3xl space-y-4">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-5 sm:px-6 sm:pt-12">
+        <div className="max-w-3xl space-y-2.5 sm:space-y-4">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Sample search</p>
-          <h1 className="font-poppins text-3xl font-extrabold tracking-tight sm:text-5xl">
+          <h1 className="font-poppins text-2xl font-extrabold tracking-tight sm:text-5xl">
             Results for “{topic}”
           </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-            This is a real LearnOpto search from {searchedOn}, saved so you can look around without an account:{" "}
-            {resources.length} resources ranked by popularity. Play the videos right here, or open any link.
+          <p className="text-sm leading-snug sm:leading-relaxed text-muted-foreground sm:text-base">
+            Real LearnOpto search ({searchedOn}): {resources.length} free resources ranked by popularity. Play videos inline or open any link.
           </p>
-          <p className="flex items-start gap-2 text-sm text-muted-foreground">
+          <p className="flex items-start gap-2 text-xs sm:text-sm text-muted-foreground">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
             Every link was checked when the search ran. Dead or off-topic pages were dropped.
           </p>
         </div>
 
-        <section aria-labelledby="quick-answer" className="mt-8 max-w-3xl rounded-2xl border border-border/80 bg-card p-5 sm:p-6">
-          <h2 id="quick-answer" className="font-poppins text-base font-semibold">{question}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">{answer}</p>
-        </section>
-
-        <div className="mt-8 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by format">
+        <div className="mt-4 sm:mt-8 flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Filter by format">
           {FILTERS.map(({ key, label }) => (
             <button
               key={key}
               type="button"
               onClick={() => setFilter(key)}
               aria-pressed={filter === key}
-              className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`inline-flex min-h-[38px] sm:min-h-[40px] shrink-0 items-center gap-1.5 sm:gap-2 rounded-xl border px-3 sm:px-4 text-xs sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 filter === key
                   ? "border-primary/40 bg-primary/10 text-primary"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -143,7 +137,7 @@ function SampleSearchPage({ search }: { search: SampleSearchData }) {
           ))}
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 sm:mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((r, i) => (
             <ResourceCard
               key={r.url}
@@ -161,7 +155,12 @@ function SampleSearchPage({ search }: { search: SampleSearchData }) {
           ))}
         </div>
 
-        <nav aria-label="More sample searches" className="mt-14">
+        <section aria-labelledby="quick-answer" className="mt-12 max-w-3xl rounded-2xl border border-border/80 bg-card p-5 sm:p-6">
+          <h2 id="quick-answer" className="font-poppins text-base font-semibold">{question}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">{answer}</p>
+        </section>
+
+        <nav aria-label="More sample searches" className="mt-10">
           <h2 className="font-poppins text-xl font-bold tracking-tight">More sample searches</h2>
           <ul className="mt-4 flex flex-wrap gap-3">
             {others.map((s) => (

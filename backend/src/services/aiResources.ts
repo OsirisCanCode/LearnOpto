@@ -98,7 +98,36 @@ const toPopularityLabel = (value: unknown): string | null => {
   return label.length > MAX_POPULARITY_LENGTH ? `${label.slice(0, MAX_POPULARITY_LENGTH - 1).trimEnd()}…` : label;
 };
 
-/** Normalise, drop unsafe entries, de-duplicate by URL, and keep at most MAX_RESOURCES. */
+const PAID_COURSE_HOSTS = new Set([
+  "udemy.com",
+  "coursera.org",
+  "pluralsight.com",
+  "frontendmasters.com",
+  "skillshare.com",
+  "educative.io",
+  "datacamp.com",
+  "teamtreehouse.com",
+  "codecademy.com",
+]);
+
+const PAID_LABEL_PATTERN = /\b(paid course|subscription required|pro only)\b|\$\s*\d+/i;
+
+/** Whether a candidate course comes from a paid-only platform or explicitly states a price. */
+export const isLikelyPaidCourse = (resource: Pick<GeneratedResource, "type" | "url" | "title" | "description" | "popularity">): boolean => {
+  if (resource.type !== "course") return false;
+  try {
+    const parsed = new URL(resource.url);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (PAID_COURSE_HOSTS.has(host)) return true;
+    if (host === "linkedin.com" && parsed.pathname.toLowerCase().startsWith("/learning")) return true;
+  } catch {
+    return true;
+  }
+  const combined = `${resource.title} ${resource.description ?? ""} ${resource.popularity ?? ""}`;
+  return PAID_LABEL_PATTERN.test(combined);
+};
+
+/** Normalise, drop unsafe, paid-course, or duplicate entries, and keep at most MAX_RESOURCES. */
 export const parseGeneratedResources = (text: string | undefined | null): GeneratedResource[] | null => {
   const raw = extractJsonArray(text);
   if (!raw) return null;
@@ -106,7 +135,7 @@ export const parseGeneratedResources = (text: string | undefined | null): Genera
   const results: GeneratedResource[] = [];
   for (const entry of raw) {
     const resource = normalizeGeneratedResource(entry);
-    if (!resource || seen.has(resource.url)) continue;
+    if (!resource || seen.has(resource.url) || isLikelyPaidCourse(resource)) continue;
     seen.add(resource.url);
     results.push(resource);
     if (results.length === MAX_RESOURCES) break;
@@ -160,11 +189,12 @@ Return up to ${MAX_RESOURCES} of the best real learning resources for this topic
 1. ${mix.video} YouTube videos or playlists (type "video"): the most-watched and highest-rated, from well-known channels.
 2. ${mix.podcast} podcast episodes (type "podcast"): specific episodes about this topic from established shows.
 3. ${mix.documentation} documentation pages or written guides (type "documentation"): official documentation first, then well-known references and tutorials.
-4. ${mix.course} courses (type "course"): from well-known platforms such as Coursera, Udemy, edX, freeCodeCamp, Khan Academy, Frontend Masters or Pluralsight; free and paid.
+4. ${mix.course} free courses (type "course"): completely free courses and open curricula without paywalls, from platforms such as freeCodeCamp, The Odin Project, Full Stack Open, Harvard CS50, MIT OpenCourseWare, Khan Academy, Microsoft Learn, web.dev, MDN Curriculum, Google Developers, or Scrimba's free courses (no paid courses, subscriptions, or checkout-gated platforms like Udemy, Coursera, Pluralsight, or Frontend Masters).
 
 Within each group, rank from best to worst by popularity (views, ratings, enrolments, GitHub stars) and by how well it teaches this topic. If you don't know enough real resources for a group, return fewer for that group; never invent one.
 
 Rules:
+- Only include resources that are free to read, watch, or take without a paywall or checkout page.
 - Use only URLs you are confident are real and currently live, linking to the specific video, episode, page or course (not a search page, and not a homepage unless the homepage is the resource).
 - YouTube links must be full watch or playlist URLs: https://www.youtube.com/watch?v=... or https://www.youtube.com/playlist?list=...
 - No duplicates.

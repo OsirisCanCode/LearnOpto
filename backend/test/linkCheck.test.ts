@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extractHtmlTitle, isReachableStatus, isTitleRelevant, verifyResources, youtubeOEmbedUrl } from "../src/services/linkCheck.ts";
+import { extractHtmlTitle, isReachableStatus, isTitleRelevant, resolveDisplayTitle, verifyResources, youtubeOEmbedUrl } from "../src/services/linkCheck.ts";
 
 const resource = (url: string, type = "article") => ({ title: "AI title", description: null, url, type: type as "article", popularity: null });
 
@@ -152,4 +152,68 @@ test("verifyResources reports why each link was dropped", async () => {
     { fetchImpl, checkDns: false, topic: "React hooks", onDrop: (url, reason) => reasons.push(`${url} ${reason}`) }
   );
   assert.deepEqual(reasons.sort(), ["http://127.0.0.1/ not a public address", "https://gone.example.com/x HTTP 404"]);
+});
+
+test("isTitleRelevant drops podcast episodes that only share the show or language name", () => {
+  const dropPod = (title: string, claimed: string, url: string, reqUrl = url, topic = "Python") =>
+    assert.equal(isTitleRelevant(title, topic, claimed, url, reqUrl, "podcast"), false, `${claimed} -> ${title}`);
+  const keepPod = (title: string, claimed: string, url: string, reqUrl = url, topic = "React hooks") =>
+    assert.equal(isTitleRelevant(title, topic, claimed, url, reqUrl, "podcast"), true, `${claimed} -> ${title}`);
+
+  // Unrelated Python episodes on Talk Python / Python Bytes / Real Python where the show or title mentions "Python".
+  dropPod("Episode #101 - Adding a full featured Python environment to Visual Studio Code | Talk Python To Me Podcast", "Talk Python To Me: Python 101 - Introduction to Python", "https://talkpython.fm/episodes/show/101/python-101-introduction-to-python");
+  dropPod("Episode #250 - Capture over 400x C02 as trees with AI and Python | Talk Python To Me Podcast", "Talk Python To Me: Getting Started with Python in VS Code", "https://talkpython.fm/episodes/show/250/getting-started-with-python-in-vs-code");
+  dropPod("Episode #300 A Jupyter merge driver for git - Python Bytes Podcast", "Python Bytes: Episode #300 - Pythonic Code", "https://pythonbytes.fm/episodes/show/300/so-much-good-code-it-hurts");
+  dropPod("Episode #88: Discussing Type Hints, Protocols, and Ducks in Python – The Real Python Podcast", "The Real Python Podcast: Pythonic Code & Clean Syntax", "https://realpython.com/podcasts/rpp/88/");
+  dropPod("Episode #345 - 10 Tips and Tools for Developer Productivity | Talk Python To Me Podcast", "Talk Python To Me: Top 10 Python Mistakes Beginners Make", "https://talkpython.fm/episodes/show/345/top-10-python-mistakes-beginners-make");
+  dropPod("Episode #250 skorch your scikit-learn together with PyTorch - Python Bytes Podcast", "Python Bytes: Episode #250 - Essential Python Libraries", "https://pythonbytes.fm/episodes/show/250/pip-is-getting-smarter-too");
+
+  // Unrelated React episode and redirected slug on Syntax.
+  dropPod(
+    "102: Eve and Alex on Learning React | chantastic.fm (previously React Podcast)",
+    "Custom Hooks Best Practices",
+    "https://chantastic.fm/episodes/102",
+    "https://reactpodcast.com/102",
+    "React hooks"
+  );
+  dropPod(
+    "Hasty Treat - Getting Buy-in for a Tool Like Prettier From Your Team - Syntax #243",
+    "Hasty Treat - UseEffect Gotchas",
+    "https://syntax.fm/show/243/hasty-treat-getting-buy-in-for-a-tool-like-prettier-from-your-team",
+    "https://www.syntax.fm/show/243/hasty-treat-useeffect-gotchas",
+    "React hooks"
+  );
+
+  // Genuine episode matches pass.
+  keepPod("React Hooks - Syntax #92", "React Hooks - Syntax #92", "https://syntax.fm/show/92/react-hooks");
+  keepPod(
+    "PodRocket: The useless useCallback: React performance myths unpacked, with Dominik Dorfmeister",
+    "The useless useCallback: React performance myths unpacked",
+    "https://podrocket.logrocket.com/the-useless-usecallback-react-performance-myths-dominik-dorfmeister"
+  );
+  keepPod(
+    "Episode #427 - 10 Tips and Ideas for the Beginner to Expert Python Journey | Talk Python To Me Podcast",
+    "10 Tips and Ideas for the Beginner to Expert Python Journey",
+    "https://talkpython.fm/episodes/show/427/10-tips-and-ideas-for-the-beginner-to-expert-python-journey",
+    "https://talkpython.fm/episodes/show/427/10-tips-and-ideas-for-the-beginner-to-expert-python-journey",
+    "Python"
+  );
+});
+
+test("verifyResources replaces non-YouTube titles with meaningful fetched page titles", async () => {
+  const { fetchImpl } = fakeWeb({
+    "https://react.dev/reference/react": [200, { "content-type": "text/html" }, "<title>React Reference Overview – React</title>"],
+    "https://courses.mooc.fi/org/uh-cs/courses/devops-with-docker-spring-2026": [200, { "content-type": "text/html" }, "<title>MOOC.fi courses</title>"],
+  });
+  const kept = await verifyResources(
+    [
+      { ...resource("https://react.dev/reference/react", "documentation"), title: "Introducing Hooks - React Official Documentation" },
+      { ...resource("https://courses.mooc.fi/org/uh-cs/courses/devops-with-docker-spring-2026", "course"), title: "DevOps with Docker" },
+    ],
+    { fetchImpl, checkDns: false, topic: "React hooks" }
+  );
+  assert.equal(kept.length, 2);
+  assert.equal(kept[0].title, "React Reference Overview – React");
+  assert.equal(kept[1].title, "DevOps with Docker");
+  assert.equal(resolveDisplayTitle("Online Courses - Learn Anything, On Your Schedule | Udemy", "My Course", "https://www.udemy.com/course/x/"), "My Course");
 });
