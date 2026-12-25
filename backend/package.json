@@ -2,6 +2,7 @@
   "name": "learnopto-backend",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "LearnOpto API (Express on Cloudflare Workers) + static frontend assets",
   "scripts": {
     "generate": "prisma generate",

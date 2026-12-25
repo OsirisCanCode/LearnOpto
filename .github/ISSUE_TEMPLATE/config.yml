@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security Vulnerability Report
+    url: mailto:support@learnopto.site?subject=LearnOpto%20Security%20Report
+    about: Please report security issues privately by email instead of opening a public issue (see SECURITY.md).
