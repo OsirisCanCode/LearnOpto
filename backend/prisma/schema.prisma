@@ -137,6 +137,9 @@ model UserPreference {
 
   favoriteTopics Json?
 
+  weeklyDigestEnabled Boolean   @default(false)
+  digestLastSentAt    DateTime?
+
   userId String @unique
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -8,5 +8,6 @@ declare namespace Cloudflare {
     RL_GLOBAL: RateLimitBinding;
     RL_SEARCH: RateLimitBinding;
     RL_RECOMMEND: RateLimitBinding;
+    RL_EMAIL: RateLimitBinding;
   }
 }

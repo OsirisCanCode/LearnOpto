@@ -21,7 +21,8 @@ import adminRoutes from "./routes/adminRoutes";
 import { servePage, type AssetEnv } from "./pages";
 import { globalApiLimiter } from "./middleware/rateLimiters";
 import { appConfig } from "./config/security";
-import { prismaRequestScope } from "./lib/prisma";
+import { prismaRequestScope, withPrisma } from "./lib/prisma";
+import { runWeeklyDigestJob } from "./services/digestService";
 
 const app = express();
 const PORT = 3000;
@@ -115,5 +116,13 @@ export default {
       return (apiHandler as unknown as ExportedHandler<AssetEnv>).fetch!(request as never, env, ctx);
     }
     return servePage(request, env);
+  },
+  async scheduled(_controller: ScheduledController, _env: AssetEnv, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      withPrisma(async () => {
+        const summary = await runWeeklyDigestJob();
+        console.info(JSON.stringify({ weeklyDigest: summary }));
+      })
+    );
   },
 };

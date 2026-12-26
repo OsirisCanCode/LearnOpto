@@ -7,6 +7,7 @@ import {
   getUserDetail,
   listUsers,
   resetUserQuota,
+  sendPolicyUpdateEmailBroadcast,
   setUserSuspended,
   signOutUser,
 } from "../controllers/adminController";
@@ -27,5 +28,6 @@ router.post("/users/:id/reset-quota", resetUserQuota);
 router.delete("/users/:id", deleteUser);
 router.get("/audit-log", getAuditLog);
 router.get("/system", getSystemStatus);
+router.post("/emails/policy-update", sendPolicyUpdateEmailBroadcast);
 
 export default router;

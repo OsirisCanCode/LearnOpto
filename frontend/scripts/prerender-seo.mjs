@@ -270,7 +270,7 @@ function generatePreRenderedHTML() {
   }
 
   // Every real route, for the Worker to answer unknown paths with a 404 status.
-  const appOnlyRoutes = ["/dashboard", "/settings", "/admin", "/signup"];
+  const appOnlyRoutes = ["/dashboard", "/settings", "/admin", "/signup", "/unsubscribe"];
   const knownPaths = [...new Set([...routes.map((r) => r.path), ...appOnlyRoutes])].sort();
   writeFileSync(resolve(DIST, "routes.json"), JSON.stringify(knownPaths), "utf-8");
 

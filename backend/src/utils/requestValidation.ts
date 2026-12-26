@@ -1,4 +1,4 @@
-import { Response } from "express";
+import type { Response } from "express";
 
 type BaseRule = {
   required?: boolean;
@@ -181,11 +181,21 @@ export const schemas = {
   preferences: {
     preferredSources: {
       type: "stringArray",
-      required: true,
       minItems: 1,
       maxItems: 8,
       itemMax: 40,
       enum: ["video", "podcast", "documentation", "course", "youtube", "article"],
     },
+    weeklyDigestEnabled: { type: "boolean" },
+  },
+  emailResources: {
+    kind: { type: "string", required: true, enum: ["search", "saved"] },
+    searchId: { type: "string", min: 1, max: 64 },
+  },
+  policyUpdateEmail: {
+    subject: { type: "string", required: true, min: 3, max: 150 },
+    summary: { type: "string", required: true, min: 10, max: 2000 },
+    effectiveDate: { type: "string", required: true, min: 3, max: 60 },
+    confirm: { type: "string", required: true, enum: ["SEND_POLICY_UPDATE"] },
   },
 } satisfies Record<string, Schema>;

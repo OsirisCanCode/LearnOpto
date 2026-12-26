@@ -21,6 +21,7 @@ const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
 const CookiePolicy = lazy(() => import("./pages/CookiePolicy"));
 const Settings = lazy(() => import("./pages/Settings"));
+const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
 const FAQ = lazy(() => import("./pages/FAQ"));
 const TopicDetail = lazy(() => import("./pages/TopicDetail"));
 const RoadmapDetail = lazy(() => import("./pages/RoadmapDetail"));
@@ -87,6 +88,7 @@ const renderPage = (path: string) => {
   if (normalized === "/privacy") return <PrivacyPolicy />;
   if (normalized === "/terms") return <TermsOfService />;
   if (normalized === "/cookies") return <CookiePolicy />;
+  if (normalized === "/unsubscribe") return <Unsubscribe />;
   if (normalized === "/settings") {
     return (
       <ProtectedRoute>

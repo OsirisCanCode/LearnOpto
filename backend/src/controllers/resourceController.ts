@@ -3,6 +3,7 @@ import prisma from "../lib/prisma";
 import { runInBackground } from "../lib/background";
 import { AuthenticatedRequest } from "../middleware/authMiddleware";
 import { schemas, sendValidationError, validateBody } from "../utils/requestValidation";
+import { sendResourceListEmail } from "../services/emailService";
 
 type SaveResourceRequest = {
   title: string;
@@ -16,6 +17,11 @@ type SaveResourceRequest = {
 type ResourceInteractionRequest = {
   url?: string;
   resourceUrl?: string;
+};
+
+type EmailResourcesRequest = {
+  kind: "search" | "saved";
+  searchId?: string;
 };
 
 /**
@@ -180,4 +186,92 @@ export const logInteraction = async (req: AuthenticatedRequest, res: Response): 
       create: { userId, totalResourcesViewed: 1, lastActivity: new Date() },
     }),
   ]));
+};
+
+/**
+ * POST /api/resources/email
+ * Emails either a past search result set or the signed-in user's saved library to their inbox.
+ */
+export const emailResources = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const validation = validateBody<EmailResourcesRequest>(req.body, schemas.emailResources);
+  if (!validation.ok) {
+    sendValidationError(res, validation.errors);
+    return;
+  }
+
+  const userId = req.userId;
+  const email = req.authUser?.email;
+  if (!userId || !email) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { kind, searchId } = validation.value;
+
+  try {
+    let topic: string | undefined;
+    let items: {
+      title: string;
+      url: string;
+      type: string;
+      description: string | null;
+      popularity?: string | null;
+      author?: string | null;
+    }[] = [];
+
+    if (kind === "search") {
+      if (!searchId) {
+        res.status(400).json({ error: "searchId is required when emailing search results" });
+        return;
+      }
+      const search = await prisma.searchHistory.findFirst({
+        where: { id: searchId, userId },
+        select: {
+          query: true,
+          resources: {
+            orderBy: [{ rank: "asc" }, { createdAt: "asc" }],
+            select: { title: true, url: true, type: true, description: true, popularity: true, author: true },
+          },
+        },
+      });
+      if (!search) {
+        res.status(404).json({ error: "Search results not found" });
+        return;
+      }
+      topic = search.query;
+      items = search.resources;
+    } else {
+      items = await prisma.savedResource.findMany({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        take: 50,
+        select: { title: true, url: true, type: true, description: true },
+      });
+    }
+
+    if (items.length === 0) {
+      res.status(400).json({
+        error: kind === "saved" ? "Your saved library is empty." : "This search has no resources to email.",
+      });
+      return;
+    }
+
+    const dryRun = !process.env.RESEND_API_KEY;
+    const sent = await sendResourceListEmail({
+      toEmail: email,
+      userName: req.authUser?.name || undefined,
+      kind,
+      topic,
+      resources: items,
+    });
+    if (!sent && !dryRun) {
+      res.status(502).json({ error: "Could not send email right now. Please try again shortly." });
+      return;
+    }
+
+    res.status(200).json({ success: true, count: items.length, dryRun });
+  } catch (error) {
+    console.error("Error emailing resources:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
 };

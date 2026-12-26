@@ -24,7 +24,7 @@ import { spawn } from "node:child_process";
 const DIST = resolve(import.meta.dirname, "../dist");
 const SITE_URL = "https://learnopto.site";
 // Pages that only make sense signed in, or only redirect.
-const APP_ONLY = new Set(["/dashboard", "/settings", "/admin", "/signup"]);
+const APP_ONLY = new Set(["/dashboard", "/settings", "/admin", "/signup", "/unsubscribe"]);
 
 const CHROME_CANDIDATES = [
   process.env.CHROME_PATH,

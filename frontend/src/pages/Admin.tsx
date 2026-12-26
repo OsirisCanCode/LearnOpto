@@ -348,6 +348,7 @@ const ACTION_LABELS: Record<string, string> = {
   "user.sign_out_everywhere": "Signed out everywhere",
   "user.reset_daily_quota": "Reset daily quota",
   "user.delete": "Deleted account",
+  "policy_update.email_sent": "Sent policy update email",
 };
 
 const ActivityTab = () => {
@@ -444,6 +445,134 @@ const StatusRow = ({
   </li>
 );
 
+const PolicyUpdateEmailPanel = () => {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [subject, setSubject] = useState("Important update to LearnOpto's Privacy Policy");
+  const [effectiveDate, setEffectiveDate] = useState("");
+  const [summary, setSummary] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState<{ totalUsers: number; sent: number; failed: number; dryRun: boolean } | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  const canSend =
+    subject.trim().length >= 3 &&
+    effectiveDate.trim().length >= 4 &&
+    summary.trim().length >= 10 &&
+    confirm.trim() === "SEND_POLICY_UPDATE" &&
+    !sending;
+
+  const handleSend = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!canSend) return;
+    setSending(true);
+    setSendError(null);
+    setResult(null);
+    try {
+      const data = await adminFetch<{ totalUsers: number; sent: number; failed: number; dryRun: boolean }>(
+        "/emails/policy-update",
+        {
+          method: "POST",
+          body: {
+            subject: subject.trim(),
+            effectiveDate: effectiveDate.trim(),
+            summary: summary.trim(),
+            confirm: confirm.trim(),
+          },
+        },
+      );
+      setResult(data);
+      setConfirm("");
+      queryClient.invalidateQueries({ queryKey: ["admin", "audit"] });
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : "Failed to send policy update email.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="font-poppins text-sm font-semibold text-foreground">Material Privacy Policy update email</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Notify every active user before material data-use changes take effect (as promised in the Privacy Policy).
+          </p>
+        </div>
+        <Button type="button" size="sm" variant="outline" className="rounded-xl" onClick={() => setOpen((v) => !v)}>
+          {open ? "Close" : "Compose notice"}
+        </Button>
+      </div>
+
+      {open && (
+        <form onSubmit={handleSend} className="mt-4 space-y-3 border-t border-border pt-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-medium text-foreground">
+              Email subject
+              <input
+                type="text"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                required
+                className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-medium text-foreground">
+              Effective date
+              <input
+                type="text"
+                placeholder="e.g. 15 January 2027"
+                value={effectiveDate}
+                onChange={(e) => setEffectiveDate(e.target.value)}
+                required
+                className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+              />
+            </label>
+          </div>
+          <label className="block text-xs font-medium text-foreground">
+            Plain-English summary of changes
+            <textarea
+              rows={3}
+              placeholder="Describe what changed and why..."
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+              required
+              className="mt-1 w-full rounded-xl border border-border bg-background p-3 text-sm"
+            />
+          </label>
+          <label className="block text-xs font-medium text-foreground">
+            Type <code className="rounded bg-muted px-1.5 py-0.5 text-xs">SEND_POLICY_UPDATE</code> to confirm sending to all users
+            <input
+              type="text"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              autoComplete="off"
+              className="mt-1 h-10 w-full max-w-xs rounded-xl border border-border bg-background px-3 text-sm"
+            />
+          </label>
+
+          {sendError && <p className="text-xs text-destructive">{sendError}</p>}
+          {result && (
+            <p className="text-xs text-foreground">
+              {result.dryRun ? "Preview mode (no live emails dispatched): " : "Dispatched: "}
+              {result.sent} of {result.totalUsers} users notified{result.failed > 0 ? `, ${result.failed} failed` : ""}.
+            </p>
+          )}
+
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={!canSend} className="rounded-xl gap-1.5">
+              {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
+              Send policy update email
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+};
+
 const SystemTab = () => {
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["admin", "system"],
@@ -480,10 +609,14 @@ const SystemTab = () => {
         <StatusRow icon={Shield} label="GitHub sign-in" ok={integrations.githubOAuth} detail={integrations.githubOAuth ? "Configured" : "Not configured"} />
         <StatusRow
           icon={Mail}
-          label="Sign-in alert emails"
-          ok={integrations.loginAlertEmails}
+          label="Email service (Resend)"
+          ok={integrations.emailService ?? integrations.loginAlertEmails}
           optional
-          detail={integrations.loginAlertEmails ? "Sending" : "Off (optional)"}
+          detail={
+            (integrations.emailService ?? integrations.loginAlertEmails)
+              ? "Sending alerts, receipts, and opt-in emails"
+              : "Off (optional)"
+          }
         />
       </ul>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -492,6 +625,7 @@ const SystemTab = () => {
         <StatTile label="Environment" value={data.environment} />
         <StatTile label="Server time (UTC)" value={new Date(data.serverTime).toISOString().slice(11, 16)} />
       </dl>
+      <PolicyUpdateEmailPanel />
     </div>
   );
 };

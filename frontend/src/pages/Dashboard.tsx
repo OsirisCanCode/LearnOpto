@@ -3,7 +3,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { SearchBar } from "@/components/SearchBar";
 import { ResourceCard } from "@/components/ResourceCard";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Clock, Trash2, BookmarkCheck, Sparkles, Loader2, Plus, X, Gauge } from "lucide-react";
+import { Clock, Trash2, BookmarkCheck, Sparkles, Loader2, Mail, Plus, X, Gauge } from "lucide-react";
 import { motion, AnimatePresence, Variants } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -353,6 +353,36 @@ export default function Dashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["userPreferences"] });
       toast({ title: "Preferences Updated", description: "Search format weighting updated for future searches." });
+    },
+  });
+
+  const emailResourcesMutation = useMutation({
+    mutationFn: async (payload: { kind: "search"; searchId: string } | { kind: "saved" }) => {
+      const res = await fetch(`${API_BASE_URL}/api/resources/email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      });
+      if (await handleRejectedSession(res, queryClient)) throw new Error("Your session has ended. Please sign in again.");
+      if (!res.ok) throw new Error(await getApiErrorMessage(res, "Couldn't email resources"));
+      return res.json() as Promise<{ success: boolean; count: number; dryRun?: boolean }>;
+    },
+    onSuccess: (data, variables) => {
+      const label = variables.kind === "saved" ? "saved library" : "search results";
+      toast({
+        title: data.dryRun ? "Email prepared (preview mode)" : "Sent to your inbox",
+        description: data.dryRun
+          ? `Prepared ${data.count} resources from your ${label}.`
+          : `Emailed ${data.count} ${data.count === 1 ? "resource" : "resources"} from your ${label} to ${userProfile?.email ?? "your email"}.`,
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Couldn't send email",
+        description: error instanceof Error ? error.message : "Please try again in a moment.",
+        variant: "destructive",
+      });
     },
   });
 
@@ -773,18 +803,61 @@ export default function Dashboard() {
             </div>
 
             {viewMode === "results" && shownTopic && !searchMutation.isPending && (
-              <div className="mt-5 mb-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <h2 className="font-poppins text-base sm:text-lg font-semibold text-foreground break-words">
-                  Results for “{shownTopic}”
-                </h2>
-                {rawResources.length > 0 && (
+              <div className="mt-5 mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <h2 className="font-poppins text-base sm:text-lg font-semibold text-foreground break-words">
+                    Results for “{shownTopic}”
+                  </h2>
+                  {rawResources.length > 0 && (
+                    <span className="text-[11px] text-muted-foreground">
+                      {rawResources.length} {rawResources.length === 1 ? "resource" : "resources"}, ranked by popularity
+                    </span>
+                  )}
+                  {shownHistoryEntry && (
+                    <span className="text-[11px] text-muted-foreground">from {formatDate(shownHistoryEntry.createdAt)}</span>
+                  )}
+                </div>
+                {highlightedHistoryId && rawResources.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={emailResourcesMutation.isPending}
+                    onClick={() => emailResourcesMutation.mutate({ kind: "search", searchId: highlightedHistoryId })}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                  >
+                    {emailResourcesMutation.isPending ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Mail className="h-3.5 w-3.5 text-primary" />
+                    )}
+                    Email results
+                  </button>
+                )}
+              </div>
+            )}
+
+            {viewMode === "saved" && rawResources.length > 0 && (
+              <div className="mt-5 mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <h2 className="font-poppins text-base sm:text-lg font-semibold text-foreground">
+                    Your Saved Library
+                  </h2>
                   <span className="text-[11px] text-muted-foreground">
-                    {rawResources.length} {rawResources.length === 1 ? "resource" : "resources"}, ranked by popularity
+                    {rawResources.length} {rawResources.length === 1 ? "resource" : "resources"}
                   </span>
-                )}
-                {shownHistoryEntry && (
-                  <span className="text-[11px] text-muted-foreground">from {formatDate(shownHistoryEntry.createdAt)}</span>
-                )}
+                </div>
+                <button
+                  type="button"
+                  disabled={emailResourcesMutation.isPending}
+                  onClick={() => emailResourcesMutation.mutate({ kind: "saved" })}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                >
+                  {emailResourcesMutation.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Mail className="h-3.5 w-3.5 text-primary" />
+                  )}
+                  Email saved list
+                </button>
               </div>
             )}
 

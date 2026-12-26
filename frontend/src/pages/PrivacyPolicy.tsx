@@ -45,19 +45,22 @@ const sections: LegalSection[] = [
             searches, links opened and saved, your most-searched topic, when you were last active).
           </li>
           <li>
-            <strong>Preferences:</strong> the formats you prefer (videos, podcasts, docs, courses).
+            <strong>Preferences:</strong> the formats you prefer (videos, podcasts, docs, courses), and whether you've
+            opted in to the weekly "Learn Next" study digest.
           </li>
           <li>
             <strong>Account records:</strong> when you joined and last signed in, how many searches you've made today
-            (for the daily limit), and the topic suggestions we last made for you.
+            (for the daily limit), the topic suggestions we last made for you, and when we last sent you a weekly
+            study digest (if you opted in).
           </li>
         </ul>
 
         <h3>Technical data</h3>
         <ul>
           <li>
-            When you sign in we email you a sign-in alert showing the time, your browser and your IP address. The IP
-            address and browser go into that email and are not stored in our database.
+            When you sign in for the first time, we send a welcome email. On subsequent sign-ins, we email you a sign-in
+            alert showing the time, your browser and your IP address. The IP address and browser go into that email and
+            are not stored in our database.
           </li>
           <li>Your IP address is used, without being stored by us, to limit how many requests one connection can make.</li>
           <li>
@@ -84,8 +87,14 @@ const sections: LegalSection[] = [
             processing you ask for by using the service.
           </li>
           <li>
-            <strong>To keep LearnOpto safe:</strong> rate limits, sign-in alerts, and suspending accounts that misuse the
+            <strong>To keep LearnOpto safe:</strong> rate limits, sign-in alerts, confirmations when you sign out of all
+            devices or delete your account, notices if an account is suspended, and suspending accounts that misuse the
             service.
+          </li>
+          <li>
+            <strong>Learning emails you choose:</strong> you can email yourself a clean copy of a search feed or your
+            saved library directly from your dashboard, or turn on the optional weekly "Learn Next" study digest in{" "}
+            <a href="/settings">Settings</a> (off by default, with a one-click unsubscribe link in every digest email).
           </li>
           <li>
             <strong>To build a future learning model:</strong> we keep search histories, format preferences and resource
@@ -122,7 +131,9 @@ const sections: LegalSection[] = [
             <strong>Google and GitHub</strong> sign you in and share the profile details listed above.
           </li>
           <li>
-            <strong>Resend</strong> delivers sign-in alert emails (your email address, name, browser and IP address).
+            <strong>Resend</strong> delivers our transactional and opt-in emails (welcome messages, sign-in alerts with
+            browser and IP details, session-revocation, suspension and account-deletion confirmations, material policy
+            notices, resource lists you request to email yourself, and weekly study digests if you opt in).
           </li>
           <li>
             <strong>YouTube (Google)</strong> serves video thumbnails, and the video player once you press play on a
@@ -161,7 +172,10 @@ const sections: LegalSection[] = [
         </li>
         <li>Sign-in security records: a few minutes.</li>
         <li>Cloudflare request logs: up to 3 days.</li>
-        <li>Sign-in alert emails: in your inbox, under your control.</li>
+        <li>
+          Emails we send you: in your inbox, under your control (account-deletion confirmations are sent right before
+          your account row is deleted).
+        </li>
       </ul>
     ),
   },

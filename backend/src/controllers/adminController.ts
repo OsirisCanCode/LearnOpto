@@ -6,6 +6,14 @@ import { getClientIp } from "../middleware/rateLimiters";
 import { isAdminEmail, searchQuotaConfig, recommendationConfig } from "../config/security";
 import { geminiKeyManager } from "../lib/geminiKeyManager";
 import { describeDailyQuota, startOfUtcDay } from "../utils/searchQuota";
+import { runInBackground } from "../lib/background";
+import { schemas, sendValidationError, validateBody } from "../utils/requestValidation";
+import {
+  sendAccountDeletedEmail,
+  sendAccountSuspendedEmail,
+  sendPolicyUpdateBatch,
+  sendSessionsRevokedEmail,
+} from "../services/emailService";
 
 // Every handler here runs behind requireAuth + requireAdmin (see routes/adminRoutes.ts).
 
@@ -54,7 +62,7 @@ const writeAudit = (
 const loadMutableTarget = async (req: AuthenticatedRequest, res: Response) => {
   const id = readTargetId(req, res);
   if (!id) return null;
-  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, email: true, blockedAt: true } });
+  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, email: true, name: true, blockedAt: true } });
   if (!user) {
     res.status(404).json({ error: "User not found" });
     return null;
@@ -308,6 +316,13 @@ export const setUserSuspended = async (req: AuthenticatedRequest, res: Response)
       ? { blockedAt: target.blockedAt ?? new Date(), tokenVersion: { increment: 1 } }
       : { blockedAt: null },
   });
+  if (suspend && !target.blockedAt) {
+    runInBackground("admin-suspend-email", sendAccountSuspendedEmail({
+      toEmail: target.email,
+      userName: target.name || undefined,
+      reason: reason || undefined,
+    }));
+  }
   await writeAudit(req, suspend ? "user.suspend" : "user.unsuspend", target, reason ? { reason } : undefined);
 
   res.status(200).json({ success: true, suspended: suspend });
@@ -318,6 +333,11 @@ export const signOutUser = async (req: AuthenticatedRequest, res: Response): Pro
   if (!target) return;
 
   await prisma.user.update({ where: { id: target.id }, data: { tokenVersion: { increment: 1 } } });
+  runInBackground("admin-signout-email", sendSessionsRevokedEmail({
+    toEmail: target.email,
+    userName: target.name || undefined,
+    initiatedBy: "admin",
+  }));
   await writeAudit(req, "user.sign_out_everywhere", target);
 
   res.status(200).json({ success: true });
@@ -350,9 +370,57 @@ export const deleteUser = async (req: AuthenticatedRequest, res: Response): Prom
   }
 
   await prisma.user.delete({ where: { id: target.id } });
+  runInBackground("admin-delete-email", sendAccountDeletedEmail({
+    toEmail: target.email,
+    userName: target.name || undefined,
+    initiatedBy: "admin",
+  }));
   await writeAudit(req, "user.delete", target);
 
   res.status(200).json({ success: true });
+};
+
+type PolicyUpdateEmailRequest = {
+  subject: string;
+  summary: string;
+  effectiveDate: string;
+  confirm: "SEND_POLICY_UPDATE";
+};
+
+/** Sends a material Privacy Policy update notice to all active (non-suspended) users. */
+export const sendPolicyUpdateEmailBroadcast = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const validation = validateBody<PolicyUpdateEmailRequest>(req.body, schemas.policyUpdateEmail);
+  if (!validation.ok) {
+    sendValidationError(res, validation.errors);
+    return;
+  }
+
+  const { subject, summary, effectiveDate } = validation.value;
+  try {
+    const users = await prisma.user.findMany({
+      where: { blockedAt: null },
+      select: { email: true, name: true },
+    });
+
+    const result = await sendPolicyUpdateBatch(
+      users.map((u) => ({ toEmail: u.email, userName: u.name || undefined })),
+      { subject, summary, effectiveDate }
+    );
+
+    await writeAudit(req, "policy_update.email_sent", null, {
+      subject,
+      effectiveDate,
+      totalUsers: users.length,
+      sent: result.sent,
+      failed: result.failed,
+      dryRun: result.dryRun,
+    });
+
+    res.status(200).json({ totalUsers: users.length, ...result });
+  } catch (error) {
+    console.error("Failed to send policy update emails:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
 };
 
 export const getAuditLog = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -389,6 +457,7 @@ export const getSystemStatus = async (_req: AuthenticatedRequest, res: Response)
       googleOAuth: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
       githubOAuth: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
       loginAlertEmails: Boolean(process.env.RESEND_API_KEY),
+      emailService: Boolean(process.env.RESEND_API_KEY),
     },
     limits: {
       dailySearchQuota: searchQuotaConfig.dailyQuota,

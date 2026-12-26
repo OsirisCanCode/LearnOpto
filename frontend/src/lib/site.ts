@@ -10,8 +10,8 @@ export const SITE = {
   supportEmail: "support@learnopto.site",
   privacyEmail: "privacy@learnopto.site",
   /** Shown as "Last updated" on the Privacy Policy, Terms and Cookie Policy. */
-  legalUpdated: "14 December 2026",
-  legalUpdatedIso: "2026-12-14",
+  legalUpdated: "26 December 2026",
+  legalUpdatedIso: "2026-12-26",
 } as const;
 
 /** Opens the visitor's email app with a feedback message ready to write. */

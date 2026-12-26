@@ -111,7 +111,7 @@ export interface AuditEntry {
 export interface AdminSystemStatus {
   environment: string;
   database: { ok: boolean; latencyMs: number };
-  integrations: { geminiKeys: number; googleOAuth: boolean; githubOAuth: boolean; loginAlertEmails: boolean };
+  integrations: { geminiKeys: number; googleOAuth: boolean; githubOAuth: boolean; loginAlertEmails: boolean; emailService?: boolean };
   limits: { dailySearchQuota: number; recommendationCacheHours: number };
   serverTime: string;
 }

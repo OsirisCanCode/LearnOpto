@@ -1,13 +1,18 @@
-import { Response } from "express";
+import { Request, Response } from "express";
 import prisma from "../lib/prisma";
+import { runInBackground } from "../lib/background";
 import { AuthenticatedRequest } from "../middleware/authMiddleware";
 import { schemas, sendValidationError, validateBody } from "../utils/requestValidation";
 import { describeDailyQuota } from "../utils/searchQuota";
-import { searchQuotaConfig } from "../config/security";
+import { appConfig, authConfig, searchQuotaConfig } from "../config/security";
 import { clearAuthCookie } from "../utils/authSession";
+import { sendAccountDeletedEmail, sendWeeklyDigestEmail } from "../services/emailService";
+import { buildDigestRecipient } from "../services/digestService";
+import { verifyDigestUnsubscribeToken } from "../utils/unsubscribeToken";
 
 type PreferencesRequest = {
-  preferredSources: string[];
+  preferredSources?: string[];
+  weeklyDigestEnabled?: boolean;
 };
 
 export const getPreferences = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -47,19 +52,27 @@ export const updatePreferences = async (req: AuthenticatedRequest, res: Response
     }
 
     const userId = req.userId;
-    const { preferredSources } = validation.value;
-
     if (!userId) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
 
+    const { preferredSources, weeklyDigestEnabled } = validation.value;
+    if (preferredSources === undefined && weeklyDigestEnabled === undefined) {
+      res.status(400).json({ error: "Provide at least one preference to update" });
+      return;
+    }
+
     const preferences = await prisma.userPreference.upsert({
       where: { userId },
-      update: { preferredSources },
+      update: {
+        ...(preferredSources !== undefined ? { preferredSources } : {}),
+        ...(weeklyDigestEnabled !== undefined ? { weeklyDigestEnabled } : {}),
+      },
       create: {
         userId,
-        preferredSources,
+        preferredSources: preferredSources ?? ["video", "podcast", "documentation", "course"],
+        weeklyDigestEnabled: weeklyDigestEnabled ?? false,
       },
     });
 
@@ -111,11 +124,102 @@ export const deleteAccount = async (req: AuthenticatedRequest, res: Response): P
     return;
   }
   try {
+    const email = req.authUser?.email;
+    const name = req.authUser?.name ?? undefined;
     await prisma.user.delete({ where: { id: req.userId } });
+    if (email) {
+      runInBackground("account-deleted-email", sendAccountDeletedEmail({
+        toEmail: email,
+        userName: name,
+        initiatedBy: "self",
+      }));
+    }
     clearAuthCookie(res);
     res.status(200).json({ success: true });
   } catch (error) {
     console.error("Error deleting account:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+/** One-click unsubscribe for weekly digest emails (GET link in email footer). */
+export const unsubscribeDigestGet = async (req: Request, res: Response): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
+  const userId = verifyDigestUnsubscribeToken(req.query.token, authConfig.jwtSecret);
+  if (!userId) {
+    res.redirect(`${appConfig.frontendUrl}/unsubscribe?status=invalid`);
+    return;
+  }
+  try {
+    await prisma.userPreference.updateMany({
+      where: { userId },
+      data: { weeklyDigestEnabled: false },
+    });
+    res.redirect(`${appConfig.frontendUrl}/unsubscribe?status=success`);
+  } catch (error) {
+    console.error("Error unsubscribing from digest:", error);
+    res.redirect(`${appConfig.frontendUrl}/unsubscribe?status=error`);
+  }
+};
+
+/** RFC 8058 one-click unsubscribe (POST) used by email clients and the /unsubscribe page. */
+export const unsubscribeDigestPost = async (req: Request, res: Response): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
+  const token = req.query.token ?? (req.body && typeof req.body === "object" ? (req.body as { token?: unknown }).token : undefined);
+  const userId = verifyDigestUnsubscribeToken(token, authConfig.jwtSecret);
+  if (!userId) {
+    res.status(400).json({ error: "Invalid or malformed unsubscribe link" });
+    return;
+  }
+  try {
+    await prisma.userPreference.updateMany({
+      where: { userId },
+      data: { weeklyDigestEnabled: false },
+    });
+    res.status(200).json({ success: true });
+  } catch (error) {
+    console.error("Error unsubscribing from digest:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+/** Lets an opted-in user send a preview of their weekly "Learn Next" digest right away. */
+export const sendDigestPreview = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const userId = req.userId;
+  if (!userId) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        recommendation: { select: { topics: true } },
+        searches: { orderBy: { createdAt: "desc" }, take: 25, select: { query: true, createdAt: true } },
+        savedResources: { orderBy: { createdAt: "desc" }, take: 4, select: { title: true, url: true, type: true } },
+      },
+    });
+    if (!user) {
+      res.status(404).json({ error: "Account not found" });
+      return;
+    }
+    const recipient = buildDigestRecipient(user);
+    if (!recipient) {
+      res.status(400).json({ error: "Search a topic or save a resource first so we have picks to include." });
+      return;
+    }
+    const dryRun = !process.env.RESEND_API_KEY;
+    const sent = await sendWeeklyDigestEmail(recipient);
+    if (!sent && !dryRun) {
+      res.status(502).json({ error: "Could not send digest email right now. Please try again shortly." });
+      return;
+    }
+    res.status(200).json({ success: true, dryRun });
+  } catch (error) {
+    console.error("Error sending digest preview:", error);
     res.status(500).json({ error: "Internal server error" });
   }
 };

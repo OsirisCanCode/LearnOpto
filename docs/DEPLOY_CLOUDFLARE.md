@@ -37,6 +37,8 @@ across requests (`backend/src/lib/prisma.ts`).
    npx prisma migrate resolve --applied 20261205000000_recommendations_and_auth_challenges
    npx prisma migrate resolve --applied 20261205120000_remove_password_and_passkey_auth
    npx prisma migrate resolve --applied 20261214000000_admin_panel   # once applied, see below
+   npx prisma migrate resolve --applied 20261214160000_resource_popularity
+   npx prisma migrate resolve --applied 20261226000000_email_preferences
    ```
    (The 2026-12-05 migrations were applied by hand in Neon's SQL editor.) A brand-new database
    only needs `npx prisma migrate deploy`; every migration now runs cleanly from an empty database.

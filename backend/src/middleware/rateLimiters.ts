@@ -5,7 +5,7 @@ import { AuthenticatedRequest } from "./authMiddleware";
 // Cloudflare's Rate Limiting binding counts requests across all isolates in a location,
 // unlike an in-memory counter, which each Worker isolate would keep separately.
 // Limits and periods are set in wrangler.jsonc.
-type LimiterName = "RL_GLOBAL" | "RL_SEARCH" | "RL_RECOMMEND";
+type LimiterName = "RL_GLOBAL" | "RL_SEARCH" | "RL_RECOMMEND" | "RL_EMAIL";
 
 export const getClientIp = (req: Request): string => {
   const header = req.headers["cf-connecting-ip"];
@@ -45,5 +45,10 @@ export const geminiSearchRateLimiter = createLimiter("RL_SEARCH", "Too many sear
 export const recommendationRateLimiter = createLimiter(
   "RL_RECOMMEND",
   "Too many recommendation requests, please try again later",
+  userOrIp
+);
+export const emailRateLimiter = createLimiter(
+  "RL_EMAIL",
+  "Too many email requests, please wait a minute before trying again",
   userOrIp
 );

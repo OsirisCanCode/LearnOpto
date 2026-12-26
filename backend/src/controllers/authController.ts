@@ -1,10 +1,10 @@
 import { Request, Response } from "express";
 import prisma from "../lib/prisma";
 import crypto from "crypto";
-import { appConfig, authConfig } from "../config/security";
+import { appConfig, authConfig, searchQuotaConfig } from "../config/security";
 import { clearAuthCookie, setAuthCookie, signAuthToken } from "../utils/authSession";
 import { TemporaryStore } from "../utils/temporaryStore";
-import { sendLoginAlertEmail } from "../services/emailService";
+import { sendLoginAlertEmail, sendSessionsRevokedEmail, sendWelcomeEmail } from "../services/emailService";
 import { runInBackground } from "../lib/background";
 import { getClientIp } from "../middleware/rateLimiters";
 import type { AuthenticatedRequest } from "../middleware/authMiddleware";
@@ -102,7 +102,7 @@ const findOrCreateOAuthUser = async (profile: OAuthProfile) => {
   const existing = byProvider ?? (await prisma.user.findUnique({ where: { email: profile.email } }));
 
   if (!existing) {
-    return prisma.user.create({
+    const user = await prisma.user.create({
       data: {
         email: profile.email,
         name: profile.name,
@@ -112,9 +112,10 @@ const findOrCreateOAuthUser = async (profile: OAuthProfile) => {
         lastLoginAt: now,
       },
     });
+    return { user, isNewUser: true };
   }
 
-  return prisma.user.update({
+  const user = await prisma.user.update({
     where: { id: existing.id },
     data: {
       provider: profile.provider,
@@ -124,12 +125,13 @@ const findOrCreateOAuthUser = async (profile: OAuthProfile) => {
       lastLoginAt: now,
     },
   });
+  return { user, isNewUser: false };
 };
 
 type SignedInUser = { id: string; email: string; name: string | null; tokenVersion: number; blockedAt: Date | null };
 
 /** Issues the session for a verified OAuth user, unless an admin has suspended the account. */
-const completeOAuthSignIn = (req: Request, res: Response, user: SignedInUser, returnUrl: string): void => {
+const completeOAuthSignIn = (req: Request, res: Response, user: SignedInUser, returnUrl: string, isNewUser: boolean): void => {
   if (user.blockedAt) {
     clearAuthCookie(res);
     redirectToLogin(res, "AccountSuspended", returnUrl);
@@ -138,12 +140,21 @@ const completeOAuthSignIn = (req: Request, res: Response, user: SignedInUser, re
 
   setAuthCookie(res, signAuthToken(user.id, user.tokenVersion));
 
-  runInBackground("login-email", sendLoginAlertEmail({
-    toEmail: user.email,
-    userName: user.name || undefined,
-    userAgent: req.headers["user-agent"],
-    ipAddress: getClientIp(req),
-  }));
+  if (isNewUser) {
+    runInBackground("welcome-email", sendWelcomeEmail({
+      toEmail: user.email,
+      userName: user.name || undefined,
+      dailyQuota: searchQuotaConfig.dailyQuota,
+      dashboardUrl: `${returnUrl}/dashboard`,
+    }));
+  } else {
+    runInBackground("login-email", sendLoginAlertEmail({
+      toEmail: user.email,
+      userName: user.name || undefined,
+      userAgent: req.headers["user-agent"],
+      ipAddress: getClientIp(req),
+    }));
+  }
 
   // The login page refetches the session and sends admins to /admin, everyone else to /dashboard.
   res.redirect(`${returnUrl}/login?success=true`);
@@ -165,6 +176,15 @@ export const logoutEverywhere = async (req: AuthenticatedRequest, res: Response)
     where: { id: req.userId },
     data: { tokenVersion: { increment: 1 } },
   });
+  if (req.authUser?.email) {
+    runInBackground("sessions-revoked-email", sendSessionsRevokedEmail({
+      toEmail: req.authUser.email,
+      userName: req.authUser.name || undefined,
+      initiatedBy: "self",
+      ipAddress: getClientIp(req),
+      userAgent: req.headers["user-agent"],
+    }));
+  }
   clearAuthCookie(res);
   res.status(200).json({ success: true });
 };
@@ -253,7 +273,7 @@ export const googleCallback = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    const user = await findOrCreateOAuthUser({
+    const { user, isNewUser } = await findOrCreateOAuthUser({
       provider: "google",
       providerId: String(profileData.id),
       email: String(profileData.email),
@@ -261,7 +281,7 @@ export const googleCallback = async (req: Request, res: Response): Promise<void>
       image: profileData.picture || null,
     });
 
-    completeOAuthSignIn(req, res, user, returnUrl);
+    completeOAuthSignIn(req, res, user, returnUrl, isNewUser);
   } catch (error) {
     console.error("Google Callback Error:", error);
     redirectToLogin(res, "InternalServerError", returnUrl);
@@ -374,7 +394,7 @@ export const githubCallback = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    const user = await findOrCreateOAuthUser({
+    const { user, isNewUser } = await findOrCreateOAuthUser({
       provider: "github",
       providerId: String(userData.id),
       email: chosen.email,
@@ -382,7 +402,7 @@ export const githubCallback = async (req: Request, res: Response): Promise<void>
       image: userData.avatar_url || null,
     });
 
-    completeOAuthSignIn(req, res, user, returnUrl);
+    completeOAuthSignIn(req, res, user, returnUrl, isNewUser);
   } catch (error) {
     console.error("Github Callback Error:", error);
     redirectToLogin(res, "InternalServerError", returnUrl);

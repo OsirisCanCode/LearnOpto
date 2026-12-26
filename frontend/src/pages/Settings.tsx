@@ -1,6 +1,6 @@
 import { ReactNode, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, Loader2, LogOut, Sparkles, Trash2 } from "lucide-react";
+import { Check, Download, Loader2, LogOut, Mail, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AccountMenu, UserAvatar } from "@/components/AccountMenu";
@@ -12,6 +12,12 @@ import { useToast } from "@/hooks/use-toast";
 import { API_BASE_URL } from "@/lib/api";
 import { navigateTo } from "@/lib/navigation";
 import { SITE } from "@/lib/site";
+
+type UserPreferences = {
+  preferredSources: string[];
+  weeklyDigestEnabled?: boolean;
+  digestLastSentAt?: string | null;
+};
 
 type Profile = {
   provider: string;
@@ -134,6 +140,7 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [downloading, setDownloading] = useState(false);
+  const [sendingPreview, setSendingPreview] = useState(false);
 
   const { data: profileData, isLoading: profileLoading } = useQuery<{ profile: Profile }>({
     queryKey: ["userProfile"],
@@ -146,44 +153,99 @@ export default function Settings() {
   });
   const profile = profileData?.profile;
 
-  const { data: preferencesData } = useQuery<{ preferences: { preferredSources: string[] } }>({
+  const { data: preferencesData } = useQuery<{ preferences: UserPreferences }>({
     queryKey: ["userPreferences"],
     queryFn: async () => {
       const res = await fetch(`${API_BASE_URL}/api/user/preferences`, { credentials: "include" });
-      if (!res.ok) return { preferences: { preferredSources: ALL_FORMATS } };
+      if (!res.ok) return { preferences: { preferredSources: ALL_FORMATS, weeklyDigestEnabled: false, digestLastSentAt: null } };
       return res.json();
     },
     enabled: !!user,
   });
   const preferred = preferencesData?.preferences?.preferredSources ?? ALL_FORMATS;
+  const weeklyDigestEnabled = Boolean(preferencesData?.preferences?.weeklyDigestEnabled);
+  const digestLastSentAt = preferencesData?.preferences?.digestLastSentAt ?? null;
 
   const updatePreferences = useMutation({
-    mutationFn: async (preferredSources: string[]) => {
+    mutationFn: async (patch: { preferredSources?: string[]; weeklyDigestEnabled?: boolean }) => {
       const res = await fetch(`${API_BASE_URL}/api/user/preferences`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ preferredSources }),
+        body: JSON.stringify(patch),
       });
       if (!res.ok) throw new Error("preferences");
       return res.json();
     },
-    onMutate: async (preferredSources) => {
+    onMutate: async (patch) => {
       await queryClient.cancelQueries({ queryKey: ["userPreferences"] });
-      const previous = queryClient.getQueryData(["userPreferences"]);
-      queryClient.setQueryData(["userPreferences"], { preferences: { preferredSources } });
+      const previous = queryClient.getQueryData<{ preferences: UserPreferences }>(["userPreferences"]);
+      queryClient.setQueryData<{ preferences: UserPreferences }>(["userPreferences"], (old) => ({
+        preferences: {
+          preferredSources: patch.preferredSources ?? old?.preferences?.preferredSources ?? ALL_FORMATS,
+          weeklyDigestEnabled:
+            patch.weeklyDigestEnabled !== undefined
+              ? patch.weeklyDigestEnabled
+              : old?.preferences?.weeklyDigestEnabled ?? false,
+          digestLastSentAt: old?.preferences?.digestLastSentAt ?? null,
+        },
+      }));
       return { previous };
     },
-    onError: (_error, _vars, context) => {
+    onSuccess: (_data, vars) => {
+      if (vars.weeklyDigestEnabled !== undefined) {
+        toast({
+          title: vars.weeklyDigestEnabled ? "Weekly digest turned on" : "Weekly digest turned off",
+          description: vars.weeklyDigestEnabled
+            ? "You'll get a short Monday email with suggested next topics and recent saves."
+            : "You won't receive weekly study digest emails.",
+        });
+      }
+    },
+    onError: (_error, vars, context) => {
       queryClient.setQueryData(["userPreferences"], context?.previous);
-      toast({ variant: "destructive", title: "Couldn't save your formats", description: "Please try again." });
+      toast({
+        variant: "destructive",
+        title: vars.weeklyDigestEnabled !== undefined ? "Couldn't save email preference" : "Couldn't save your formats",
+        description: "Please try again.",
+      });
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["userPreferences"] }),
   });
 
   const toggleFormat = (id: string) => {
     const next = preferred.includes(id) ? preferred.filter((f) => f !== id) : [...preferred, id];
-    updatePreferences.mutate(next.length ? next : ALL_FORMATS);
+    updatePreferences.mutate({ preferredSources: next.length ? next : ALL_FORMATS });
+  };
+
+  const toggleWeeklyDigest = () => {
+    updatePreferences.mutate({ weeklyDigestEnabled: !weeklyDigestEnabled });
+  };
+
+  const sendDigestPreview = async () => {
+    setSendingPreview(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/user/digest/preview`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || "Couldn't send sample digest.");
+      toast({
+        title: data?.dryRun ? "Sample digest logged (preview mode)" : "Sample digest sent",
+        description: data?.dryRun
+          ? "Email sending is disabled in this environment."
+          : `Sent a preview to ${user?.email ?? "your inbox"}.`,
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Couldn't send sample digest",
+        description: error instanceof Error ? error.message : "Please try again in a moment.",
+      });
+    } finally {
+      setSendingPreview(false);
+    }
   };
 
   const downloadData = async () => {
@@ -339,6 +401,62 @@ export default function Settings() {
                   </button>
                 );
               })}
+            </div>
+          </Group>
+
+          <Group
+            title="Email preferences"
+            description="LearnOpto stays spam-free. Transactional alerts, deletion receipts, and requested link exports only fire when triggered."
+          >
+            <div className="space-y-4">
+              <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-foreground">Weekly "Learn Next" study digest</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Optional Monday summary with 2–3 next-topic ideas and your recent saves. Every email includes a one-click unsubscribe link.
+                  </p>
+                  {digestLastSentAt && (
+                    <p className="text-[11px] text-muted-foreground">Last sent {formatDate(digestLastSentAt)}.</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={weeklyDigestEnabled}
+                  disabled={updatePreferences.isPending}
+                  onClick={toggleWeeklyDigest}
+                  className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+                    weeklyDigestEnabled
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                  }`}
+                >
+                  {weeklyDigestEnabled ? (
+                    <>
+                      <Check className="h-4 w-4" aria-hidden />
+                      On
+                    </>
+                  ) : (
+                    "Off"
+                  )}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={sendDigestPreview}
+                  disabled={sendingPreview || (profile !== undefined && profile.stored.searches === 0 && profile.stored.saved === 0)}
+                  className="min-h-[44px] rounded-xl"
+                >
+                  {sendingPreview ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
+                  Send sample digest now
+                </Button>
+                {profile && profile.stored.searches === 0 && profile.stored.saved === 0 && (
+                  <span className="text-xs text-muted-foreground">Search or save a resource first to preview your digest.</span>
+                )}
+              </div>
             </div>
           </Group>
 
